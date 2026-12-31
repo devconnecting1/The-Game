@@ -36,7 +36,7 @@ import {
   STAR_BOB_SPEED,
   STAR_ROTATE_SPEED,
 } from './dayNightCycle';
-import { GATHER_RULES, maxGatherTeams } from './gathering';
+import { BOT_RULES, botPower, GATHER_RULES, maxGatherTeams } from './gathering';
 import { addFrontierWall, addPlotStructure } from './kingdomBuildingsSpec';
 import {
   ALLIANCE_UNLOCK_KEEP_LEVEL,
@@ -76,8 +76,6 @@ const KNOWN_DIFFERENCES: Record<string, [unknown, unknown]> = {
   'torre arrow: alcance': [42, 52],
   'torre ballista: alcance': [56, 66],
   'torre cannon: alcance': [48, 58],
-  // Limite norte da câmera da vila (o PR das bordas já corrige).
-  'camera da vila: CAM_MIN_Z': [-68, -58],
   // O cartão "Produção automática" do Roblox mostra números que o servidor não paga.
   'cartao de producao: por nivel': [0.22, 0.16],
   'cartao de producao: moinho': [
@@ -714,6 +712,18 @@ test('paridade: o Mapa do Mundo e a coleta do Roblox saem iguais aos da web', ()
       equipes: Array.from({ length: 25 }, (_, i) => maxGatherTeams(i + 1)),
     },
     data.coleta
+  );
+  compare.same(
+    'regras do ataque às bases Bot',
+    {
+      forca: Array.from({ length: 25 }, (_, i) => botPower(i + 1)),
+      ouro: BOT_RULES.goldPerLevel,
+      comida: BOT_RULES.foodPerLevel,
+      base: BOT_RULES.battleBaseSeconds,
+      porNivelSegundos: BOT_RULES.battlePerLevelSeconds,
+      descanso: BOT_RULES.restSeconds,
+    },
+    data.ataque
   );
   compare.done();
 });

@@ -15,6 +15,8 @@ mudar o jogo.
 - **Juntar no `main` e publicar no Roblox só com o "sim" dele, a cada vez.**
 - Mandar imagens (antes e depois) conforme cada parte fica pronta.
 - Seguir o design que o jogo já tem.
+- O jogo é só na horizontal, precisa funcionar bem em computador, tablet e celular, e nada
+  pode ficar atrás dos botões do próprio Roblox.
 - Trazer uma recomendação junto de cada mudança.
 - Nomes e marcas fictícios sempre brasileiros.
 - No app, nenhum ícone ou link para o GitHub. O contato é por WhatsApp.
@@ -40,7 +42,7 @@ O Roblox só muda quando o `.rbxlx` é gerado de novo e enviado (ver "Publicar")
 | `kingdomBuildingsSpec.ts`               | `KingshotPrefabs` (obras e muralha)    | `kingshotPrefabs.ts` |
 | `constructionTimers.ts`                 | Tempos de obra e andaimes              | `kingshotLuau.ts`   |
 | `worldMapSpec.ts`                       | `KingshotMundoDados` (Mapa do Mundo)   | `worldLuau.ts`      |
-| `GATHER_RULES` em `gathering.ts`        | Regras da coleta                       | `worldLuau.ts`      |
+| `GATHER_RULES` e `BOT_RULES`            | Regras da coleta e do ataque           | `worldLuau.ts`      |
 
 (Os arquivos estão em `src/game/`.)
 
@@ -73,7 +75,7 @@ Quase tudo abaixo está em `src/game/kingshotLuau.ts`, às vezes **duas vezes** 
 | Câmera da vila (`cameraLimits.ts`)                  | `CAM_*` e `FREE_CAM_*` no cliente                      |
 | Câmera do Mundo (`components/WorldViewport.tsx`)    | `MIN_DIST`, `MAX_DIST`, `FOV` em `worldLuau.ts`        |
 | Dia e noite, postes, nuvens (`dayNightCycle.ts`)    | `SKY_KEYS`, `getLampFactor`, `CLOUD_*`                 |
-| Lógica da coleta (`gathering.ts`)                   | `gatherLuau.ts`                                        |
+| Lógica da coleta e do ataque (`gathering.ts`)       | `gatherLuau.ts`                                        |
 | Telas e botões (`App.tsx`, `components/`)           | HUD e janelas do cliente, escritos à parte             |
 
 ### 3. Só de um lado, ou diferente de propósito
@@ -99,8 +101,6 @@ As que o teste de paridade conhece estão em `KNOWN_DIFFERENCES`
 3. **Poder:** a web recalcula tudo e soma o bônus da muralha (600 + 450 por estágio). O Roblox
    vai somando a cada ação e não soma esse bônus do mesmo jeito. O teste não cobre.
 4. **Alcance das torres:** web 42, 56 e 48; Roblox 52, 66 e 58. Nenhum lado usa no jogo ainda.
-5. **Limite norte da câmera da vila:** web -68; Roblox -58 (correção no PR das bordas; quando
-   entrar, apague a linha do teste).
 
 ## Como conferir antes de ver no Roblox
 
@@ -122,7 +122,7 @@ locais do Luau: ponha código novo dentro de `do ... end`.
 `src/game/webRobloxParity.test.ts` lê o que o gerador escreve e compara com a web: cenário fixo
 (peças, posições, tamanhos, cores), obras em todos os níveis, muralha, torres, recursos, tropas,
 móveis, terrenos, custos, produção, câmeras, horários de dia e noite, postes, nuvens, Mapa do
-Mundo e regras da coleta.
+Mundo e regras da coleta e do ataque.
 
 Não cobre: o comportamento dos scripts, o desenho das telas, as cores de luz, rotação no cenário
 fixo e no Mundo, nem uma constante nova que ninguém ligou ao teste. Ao copiar um valor novo para
