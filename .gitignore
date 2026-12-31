@@ -6,3 +6,6 @@ coverage/
 *.log
 .env*
 !.env.example
+
+# Capturas enviadas pelo AI Studio não entram no repositório
+public/assets/aistudio/

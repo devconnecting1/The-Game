@@ -27,6 +27,17 @@ export default defineConfig(() => {
           }
         },
       },
+      // Capturas de tela enviadas pelo AI Studio nunca vão para o site publicado.
+      {
+        name: 'exclude-aistudio-uploads',
+        apply: 'build',
+        closeBundle(): void {
+          fs.rmSync(path.resolve(__dirname, 'dist/assets/aistudio'), {
+            recursive: true,
+            force: true,
+          });
+        },
+      },
     ],
     // Pre-bundle pre-installed React hook libraries at boot so lazy discovery
     // with HMR disabled cannot split React across mismatched .vite/deps hashes.
