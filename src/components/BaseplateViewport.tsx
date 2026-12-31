@@ -825,6 +825,7 @@ export const BaseplateViewport: React.FC<BaseplateViewportProps> = ({
       const neonParts: ScenePartSpec[] = [];
       const lampBulbParts: ScenePartSpec[] = [];
       const windowParts: ScenePartSpec[] = [];
+      const mistParts: ScenePartSpec[] = [];
       const starParts: ScenePartSpec[] = [];
       const transparentBuckets = new Map<string, ScenePartSpec[]>();
 
@@ -834,6 +835,10 @@ export const BaseplateViewport: React.FC<BaseplateViewportProps> = ({
         if (cut && p.plotId === cut.id) {
           if (isCutawayRoofPartName(cut.kind, p.name)) continue;
           if (isHiddenUnbuiltFurniturePart(cut.kind, p.name, cut.levels ?? {})) continue;
+        }
+        if (p.name.startsWith('Mist')) {
+          mistParts.push(p);
+          continue;
         }
         if (isLeaderStarPartName(p.name)) {
           starParts.push(p);
@@ -944,6 +949,29 @@ export const BaseplateViewport: React.FC<BaseplateViewportProps> = ({
         bucketDisposables.push(lampBulbMat);
         const im = buildInstancedBucket(unitBoxGeo, lampBulbMat, lampBulbParts, false, false);
         im.renderOrder = 3;
+        partsGroup.add(im);
+      }
+
+      // Neblina: só a face de cima, sem lados nem sombra, para não aparecerem riscos
+      const mistLayers = new Map<string, ScenePartSpec[]>();
+      for (const p of mistParts) {
+        const key = `${p.shape ?? 'box'}:${p.transparency ?? 0}`;
+        mistLayers.set(key, [...(mistLayers.get(key) ?? []), p]);
+      }
+      for (const list of mistLayers.values()) {
+        const flat = list[0].shape === 'cylinder' ? new THREE.CircleGeometry(0.5, 40) : new THREE.PlaneGeometry(1, 1);
+        flat.rotateX(-Math.PI / 2);
+        const matMist = new THREE.MeshStandardMaterial({
+          color: 0xffffff,
+          roughness: 1,
+          metalness: 0,
+          transparent: true,
+          opacity: 1 - (list[0].transparency ?? 0),
+          depthWrite: false,
+        });
+        bucketDisposables.push(flat, matMist);
+        const im = buildInstancedBucket(flat, matMist, list, false, false);
+        im.renderOrder = 2;
         partsGroup.add(im);
       }
 

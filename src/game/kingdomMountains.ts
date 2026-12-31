@@ -379,7 +379,7 @@ function addMist(b: PartBuilder): void {
     const z2 = e.south + off * 0.6;
     const opts = { canCollide: false, transparency };
     const slab = (ax: number, bx: number, az: number, bz: number) =>
-      b.boxOn(name, (ax + bx) / 2, y, (az + bz) / 2, bx - ax, 0.4, bz - az, color, 'smoothPlastic', opts);
+      b.boxOn(name, (ax + bx) / 2, y, (az + bz) / 2, bx - ax, 0.1, bz - az, color, 'smoothPlastic', opts);
     slab(-far, far, -far, z1);
     slab(-far, far, z2, far);
     slab(-far, x1, z1, z2);
@@ -396,7 +396,7 @@ function addMist(b: PartBuilder): void {
           y + 0.45 + (k % 3) * 0.12,
           from[1] + ((to[1] - from[1]) * k) / count,
           d,
-          0.3,
+          0.1,
           d,
           color,
           'smoothPlastic',
