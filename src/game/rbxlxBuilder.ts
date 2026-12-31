@@ -11,6 +11,7 @@ import {
   buildKingshotServerLuau,
 } from './kingshotLuau';
 import { buildKingshotPrefabsLuau } from './kingshotPrefabs';
+import { buildWorldClientLuau, buildWorldDataLuau } from './worldLuau';
 
 function escapeXml(str: string): string {
   return str
@@ -324,6 +325,13 @@ export function buildRbxlxFromSpec(spec: SceneSpec): string {
         <ProtectedString name="Source">${escapeXml(buildKingshotPrefabsLuau())}</ProtectedString>
       </Properties>
     </Item>
+    <Item class="ModuleScript" referent="${nextRef('MOD')}">
+      <Properties>
+        <Content name="LinkedSource"><null></null></Content>
+        <string name="Name">KingshotMundoDados</string>
+        <ProtectedString name="Source">${escapeXml(buildWorldDataLuau())}</ProtectedString>
+      </Properties>
+    </Item>
   </Item>
   <Item class="ServerScriptService" referent="RBX_SSS">
     <Properties>
@@ -365,6 +373,15 @@ export function buildRbxlxFromSpec(spec: SceneSpec): string {
           <string name="Name">KingshotClient</string>
           <token name="RunContext">0</token>
           <ProtectedString name="Source">${escapeXml(buildKingshotClientLuau())}</ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="LocalScript" referent="${nextRef('LSCRIPT')}">
+        <Properties>
+          <bool name="Disabled">false</bool>
+          <Content name="LinkedSource"><null></null></Content>
+          <string name="Name">KingshotMundo</string>
+          <token name="RunContext">0</token>
+          <ProtectedString name="Source">${escapeXml(buildWorldClientLuau())}</ProtectedString>
         </Properties>
       </Item>
     </Item>

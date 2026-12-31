@@ -2345,6 +2345,8 @@ do
 	local function stepCamera(dt)
 		local cam = Workspace.CurrentCamera
 		if not cam then return end
+		-- No Mapa do Mundo quem move a câmera é o script KingshotMundo
+		if player:GetAttribute("NoMundo") then return end
 		if cam.CameraType ~= Enum.CameraType.Scriptable then
 			cam.CameraType = Enum.CameraType.Scriptable
 		end
@@ -3725,7 +3727,7 @@ do
 	local FREE_CAM_ZOOM_STEP = 14
 
 	UserInputService.InputBegan:Connect(function(input, gameProcessed)
-		if gameProcessed or modalBg.Visible then return end
+		if gameProcessed or modalBg.Visible or player:GetAttribute("NoMundo") then return end
 		if input.UserInputType == Enum.UserInputType.MouseButton1
 			or input.UserInputType == Enum.UserInputType.Touch then
 			isPanning = true
@@ -3741,7 +3743,7 @@ do
 	end)
 
 	UserInputService.InputChanged:Connect(function(input, gameProcessed)
-		if modalBg.Visible then return end
+		if modalBg.Visible or player:GetAttribute("NoMundo") then return end
 		if input.UserInputType == Enum.UserInputType.MouseWheel then
 			if not gameProcessed then
 				freeCamApi.zoom(input.Position.Z * FREE_CAM_ZOOM_STEP)
@@ -3777,7 +3779,7 @@ do
 	end)
 
 	UserInputService.TouchPinch:Connect(function(_, scale, _, state, gameProcessed)
-		if gameProcessed or modalBg.Visible then return end
+		if gameProcessed or modalBg.Visible or player:GetAttribute("NoMundo") then return end
 		if state == Enum.UserInputState.Begin then
 			lastPinchScale = scale or 1
 		elseif state == Enum.UserInputState.Change then

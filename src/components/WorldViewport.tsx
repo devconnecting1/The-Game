@@ -1,0 +1,497 @@
+import React, { useEffect, useRef, useState } from 'react';
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { Castle, LocateFixed, X } from 'lucide-react';
+import {
+  buildInkOutline,
+  buildInstancedBucket,
+  createShapeGeometries,
+  createToonRamp,
+  INK_COLOR,
+  TOON_FILL,
+  TOON_SUN,
+} from './BaseplateViewport';
+import { advanceClockTime, getDayNightLighting } from '../game/dayNightCycle';
+import { debugWarn } from '../game/debugLog';
+import type { RGB, ScenePartSpec } from '../game/sceneTypes';
+import {
+  getRegion,
+  getWorldCoords,
+  getWorldMap,
+  PLACE_INFO,
+  PLACE_LABEL_HEIGHT,
+  PLACE_SCALE,
+  placePrefab,
+  REGION_NAMES,
+  WORLD_CAMERA_LIMIT,
+  type WorldPart,
+  type WorldPlace,
+} from '../game/worldMapSpec';
+
+interface WorldViewportProps {
+  initialClockTime: number;
+  cityLevel: number;
+  onClockUpdate: (clockTime: number) => void;
+  onExit: () => void;
+}
+
+/** Inclinação da câmera em relação à vertical: a mesma vista de cima dos jogos do gênero. */
+const CAMERA_POLAR = THREE.MathUtils.degToRad(38);
+const CAMERA_START_DIST = 205;
+const CAMERA_MIN_DIST = 110;
+const CAMERA_MAX_DIST = 300;
+/** O mapa é dividido em quadrados para a placa de vídeo só desenhar o que aparece. */
+const RENDER_CELL = 256;
+
+function srgb(rgb: RGB): THREE.Color {
+  return new THREE.Color().setRGB(rgb[0], rgb[1], rgb[2], THREE.SRGBColorSpace);
+}
+
+function glowKind(part: ScenePartSpec): 'fogo' | 'janela' | 'comum' {
+  if (part.name.startsWith('Fogo')) return 'fogo';
+  if (part.name.startsWith('Janela')) return 'janela';
+  return 'comum';
+}
+
+/** Canto inclinado igual à CornerWedgePart do Roblox: ponta em +X, +Y, -Z. */
+function createCornerGeometry(): THREE.BufferGeometry {
+  const a = [-0.5, -0.5, -0.5];
+  const b = [0.5, -0.5, -0.5];
+  const c = [0.5, -0.5, 0.5];
+  const d = [-0.5, -0.5, 0.5];
+  const p = [0.5, 0.5, -0.5];
+  const tris = [a, b, c, a, c, d, b, p, c, a, p, b, a, d, p, d, c, p];
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(tris.flat(), 3));
+  geo.computeVertexNormals();
+  return geo;
+}
+
+export const WorldViewport: React.FC<WorldViewportProps> = ({
+  initialClockTime,
+  cityLevel,
+  onClockUpdate,
+  onExit,
+}) => {
+  const mountRef = useRef<HTMLDivElement | null>(null);
+  const labelsRef = useRef<Record<string, HTMLButtonElement | null>>({});
+  const clockRef = useRef(initialClockTime);
+  const onClockUpdateRef = useRef(onClockUpdate);
+  const centerCityRef = useRef<(() => void) | null>(null);
+  const [selected, setSelected] = useState<WorldPlace | null>(null);
+  const [view, setView] = useState({ x: 200, y: 200, region: REGION_NAMES.campo });
+  const map = getWorldMap();
+
+  useEffect(() => {
+    onClockUpdateRef.current = onClockUpdate;
+  }, [onClockUpdate]);
+
+  useEffect(() => {
+    const host = mountRef.current;
+    if (!host) return;
+
+    const coarse = window.matchMedia('(pointer: coarse)').matches;
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      powerPreference: 'high-performance',
+    });
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, coarse ? 1.5 : 2));
+    renderer.setSize(Math.max(1, host.clientWidth), Math.max(1, host.clientHeight));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+    renderer.toneMapping = THREE.NoToneMapping;
+    host.appendChild(renderer.domElement);
+    const onLost = (e: Event) => {
+      e.preventDefault();
+      debugWarn('WebGL', 'Contexto WebGL perdido no Mapa do Mundo.');
+    };
+    renderer.domElement.addEventListener('webglcontextlost', onLost);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color();
+    const fog = new THREE.FogExp2(0xffffff, 0.001);
+    scene.fog = fog;
+
+    const camera = new THREE.PerspectiveCamera(
+      46,
+      Math.max(1, host.clientWidth) / Math.max(1, host.clientHeight),
+      4,
+      2400
+    );
+    camera.position.set(
+      0,
+      Math.cos(CAMERA_POLAR) * CAMERA_START_DIST,
+      Math.sin(CAMERA_POLAR) * CAMERA_START_DIST
+    );
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.target.set(0, 0, 0);
+    controls.enableRotate = false;
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.1;
+    controls.screenSpacePanning = false;
+    controls.minDistance = CAMERA_MIN_DIST;
+    controls.maxDistance = CAMERA_MAX_DIST;
+    controls.mouseButtons = {
+      LEFT: THREE.MOUSE.PAN,
+      MIDDLE: THREE.MOUSE.DOLLY,
+      RIGHT: THREE.MOUSE.PAN,
+    };
+    controls.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_PAN };
+    controls.update();
+
+    const hemi = new THREE.HemisphereLight();
+    scene.add(hemi);
+    const sun = new THREE.DirectionalLight();
+    sun.castShadow = true;
+    const shadowSize = coarse ? 1024 : 2048;
+    sun.shadow.mapSize.set(shadowSize, shadowSize);
+    sun.shadow.camera.left = -300;
+    sun.shadow.camera.right = 300;
+    sun.shadow.camera.top = 260;
+    sun.shadow.camera.bottom = -260;
+    sun.shadow.camera.near = 20;
+    sun.shadow.camera.far = 800;
+    sun.shadow.bias = -0.0006;
+    sun.shadow.normalBias = 0.2;
+    scene.add(sun, sun.target);
+
+    // Peças do mundo inteiro, agrupadas por quadrado, forma e tipo de brilho
+    const geos = createShapeGeometries();
+    // Esferas mais leves: o mapa tem milhares de copas e moitas
+    geos.ball.dispose();
+    geos.ball = new THREE.SphereGeometry(0.5, 10, 8);
+    // Discos grandes (manchas de chão, morros) precisam de borda lisa
+    const disc = new THREE.CylinderGeometry(0.5, 0.5, 1, 40);
+    const shapes = { ...geos, disc, corner: createCornerGeometry() };
+    const ramp = createToonRamp();
+    const toonMat = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: ramp });
+    const windowMat = new THREE.MeshToonMaterial({
+      color: 0xffffff,
+      gradientMap: ramp,
+      emissive: new THREE.Color(0xffc45e),
+      emissiveIntensity: 0,
+    });
+    const fireMat = new THREE.MeshToonMaterial({
+      color: 0xffffff,
+      gradientMap: ramp,
+      emissive: new THREE.Color(0xff8a2a),
+      emissiveIntensity: 0.5,
+    });
+    const inkMat = new THREE.MeshBasicMaterial({ color: INK_COLOR, side: THREE.BackSide });
+    const materials = { comum: toonMat, janela: windowMat, fogo: fireMat };
+
+    const allParts: WorldPart[] = [
+      ...map.ground,
+      ...map.landmarks.flatMap(placePrefab),
+      ...map.props.flatMap(placePrefab),
+      ...map.places.flatMap((p) =>
+        placePrefab({ prefab: p.kind, x: p.x, z: p.z, yaw: p.yaw, scale: PLACE_SCALE[p.kind] })
+      ),
+    ];
+    const buckets = new Map<string, ScenePartSpec[]>();
+    for (const part of allParts) {
+      const flat = part.name.startsWith('ValleyFloor');
+      // O chão fica fora da grade: é grande e sempre aparece
+      const cell = flat
+        ? 'chao'
+        : `${Math.floor(part.position[0] / RENDER_CELL)},${Math.floor(part.position[2] / RENDER_CELL)}`;
+      const shape = part.corner
+        ? 'corner'
+        : part.shape === 'cylinder' && part.size[0] > 14
+          ? 'disc'
+          : (part.shape ?? 'box');
+      const key = `${cell}|${shape}|${glowKind(part)}`;
+      let list = buckets.get(key);
+      if (!list) {
+        list = [];
+        buckets.set(key, list);
+      }
+      list.push(part);
+    }
+    const meshes: THREE.InstancedMesh[] = [];
+    for (const [key, parts] of buckets) {
+      const [cell, shape, glow] = key.split('|') as [string, keyof typeof shapes, keyof typeof materials];
+      const isGround = cell === 'chao';
+      const body = buildInstancedBucket(shapes[shape], materials[glow], parts, !isGround, true);
+      meshes.push(body);
+      if (!isGround) {
+        const outlined = parts.filter(
+          (p) => p.size[1] > 0.9 && Math.max(...p.size) >= 1.1 && !p.name.startsWith('Capim') && !p.name.startsWith('MtnPe')
+        );
+        if (outlined.length > 0) meshes.push(buildInkOutline(shapes[shape], inkMat, outlined));
+      }
+    }
+    scene.add(...meshes);
+
+    let lastClockReport = 0;
+    const applyLighting = () => {
+      const st = getDayNightLighting(clockRef.current);
+      (scene.background as THREE.Color).copy(srgb(st.skyHorizon));
+      fog.color.copy(srgb(st.fogColor));
+      // A câmera do mundo fica mais longe que a da vila: menos névoa
+      fog.density = st.fogDensity * 0.45;
+      hemi.color.copy(srgb(st.hemiSkyColor));
+      hemi.groundColor.copy(srgb(st.hemiGroundColor));
+      hemi.intensity = st.hemiIntensity * TOON_FILL;
+      sun.color.copy(srgb(st.sunColor));
+      sun.intensity = st.sunIntensity * TOON_SUN;
+      windowMat.emissiveIntensity = st.nightGlowFactor * 0.9;
+      fireMat.emissiveIntensity = 0.45 + st.nightGlowFactor * 0.55;
+      return st;
+    };
+    let lighting = applyLighting();
+
+    const projected = new THREE.Vector3();
+    const updateLabels = () => {
+      const w = host.clientWidth;
+      const h = host.clientHeight;
+      for (const place of map.places) {
+        const el = labelsRef.current[place.id];
+        if (!el) continue;
+        projected.set(place.x, PLACE_LABEL_HEIGHT[place.kind], place.z).project(camera);
+        const visible =
+          projected.z < 1 && Math.abs(projected.x) < 1.05 && Math.abs(projected.y) < 1.05;
+        el.style.display = visible ? 'flex' : 'none';
+        if (!visible) continue;
+        const sx = (projected.x * 0.5 + 0.5) * w;
+        const sy = (-projected.y * 0.5 + 0.5) * h;
+        el.style.transform = `translate(-50%, -100%) translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px)`;
+      }
+    };
+
+    const move = new THREE.Vector3();
+    const clampTarget = () => {
+      const x = THREE.MathUtils.clamp(controls.target.x, -WORLD_CAMERA_LIMIT, WORLD_CAMERA_LIMIT);
+      const z = THREE.MathUtils.clamp(controls.target.z, -WORLD_CAMERA_LIMIT, WORLD_CAMERA_LIMIT);
+      move.set(x - controls.target.x, -controls.target.y, z - controls.target.z);
+      controls.target.add(move);
+      camera.position.add(move);
+    };
+
+    centerCityRef.current = () => {
+      move.copy(controls.target).negate();
+      controls.target.add(move);
+      camera.position.add(move);
+    };
+
+    const keys = new Set<string>();
+    const onKeyDown = (e: KeyboardEvent) => keys.add(e.code);
+    const onKeyUp = (e: KeyboardEvent) => keys.delete(e.code);
+    const onBlur = () => keys.clear();
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onBlur);
+    const stepKeys = (dt: number) => {
+      const right =
+        (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) -
+        (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
+      const down =
+        (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0) -
+        (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0);
+      if (right === 0 && down === 0) return;
+      move.set(right, 0, down).normalize().multiplyScalar(160 * dt);
+      controls.target.add(move);
+      camera.position.add(move);
+    };
+
+    // Toque ou clique curto escolhe o lugar mais perto; arrastar só move o mapa
+    const raycaster = new THREE.Raycaster();
+    const ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), -3);
+    const hit = new THREE.Vector3();
+    const pointer = new THREE.Vector2();
+    const down = new Map<number, { x: number; y: number }>();
+    let multiTouch = false;
+    const onPointerDown = (e: PointerEvent) => {
+      down.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (down.size > 1) multiTouch = true;
+    };
+    const onPointerUp = (e: PointerEvent) => {
+      const start = down.get(e.pointerId);
+      down.delete(e.pointerId);
+      const wasMulti = multiTouch;
+      if (down.size === 0) multiTouch = false;
+      if (!start || wasMulti || Math.hypot(e.clientX - start.x, e.clientY - start.y) > 8) return;
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.set(
+        ((e.clientX - rect.left) / rect.width) * 2 - 1,
+        -((e.clientY - rect.top) / rect.height) * 2 + 1
+      );
+      raycaster.setFromCamera(pointer, camera);
+      if (!raycaster.ray.intersectPlane(ground, hit)) return;
+      let best: WorldPlace | null = null;
+      let bestDist = Infinity;
+      for (const place of map.places) {
+        const dist = Math.hypot(place.x - hit.x, place.z - hit.z);
+        if (dist < (place.kind === 'cidade' ? 24 : 15) && dist < bestDist) {
+          best = place;
+          bestDist = dist;
+        }
+      }
+      setSelected(best);
+    };
+    const onPointerCancel = (e: PointerEvent) => {
+      down.delete(e.pointerId);
+      if (down.size === 0) multiTouch = false;
+    };
+    renderer.domElement.addEventListener('pointerdown', onPointerDown);
+    renderer.domElement.addEventListener('pointerup', onPointerUp);
+    renderer.domElement.addEventListener('pointercancel', onPointerCancel);
+
+    const resize = new ResizeObserver(() => {
+      const w = Math.max(1, host.clientWidth);
+      const h = Math.max(1, host.clientHeight);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    });
+    resize.observe(host);
+
+    let frame = 0;
+    let last = performance.now();
+    let lastView = '';
+    const tick = (now: number) => {
+      frame = requestAnimationFrame(tick);
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      clockRef.current = advanceClockTime(clockRef.current, dt);
+      if (now - lastClockReport > 500) {
+        lastClockReport = now;
+        lighting = applyLighting();
+        onClockUpdateRef.current(clockRef.current);
+        const coords = getWorldCoords(controls.target.x, controls.target.z);
+        const region = REGION_NAMES[getRegion(controls.target.x, controls.target.z)];
+        const key = `${coords.x},${coords.y},${region}`;
+        if (key !== lastView) {
+          lastView = key;
+          setView({ ...coords, region });
+        }
+      }
+      stepKeys(dt);
+      controls.update();
+      clampTarget();
+      // A sombra acompanha a câmera em passos, para não tremer
+      const sx = Math.round(controls.target.x / 16) * 16;
+      const sz = Math.round(controls.target.z / 16) * 16;
+      const [lx, ly, lz] = lighting.sunPosition;
+      const len = Math.hypot(lx, ly, lz) || 1;
+      sun.position.set(sx + (lx / len) * 360, (ly / len) * 360, sz + (lz / len) * 360);
+      sun.target.position.set(sx, 0, sz);
+      camera.updateMatrixWorld();
+      updateLabels();
+      renderer.render(scene, camera);
+    };
+    frame = requestAnimationFrame(tick);
+
+    return () => {
+      cancelAnimationFrame(frame);
+      resize.disconnect();
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
+      renderer.domElement.removeEventListener('pointerdown', onPointerDown);
+      renderer.domElement.removeEventListener('pointerup', onPointerUp);
+      renderer.domElement.removeEventListener('pointercancel', onPointerCancel);
+      renderer.domElement.removeEventListener('webglcontextlost', onLost);
+      centerCityRef.current = null;
+      controls.dispose();
+      meshes.forEach((m) => m.dispose());
+      Object.values(shapes).forEach((g) => g.dispose());
+      [toonMat, windowMat, fireMat, inkMat, ramp].forEach((d) => d.dispose());
+      renderer.dispose();
+      renderer.forceContextLoss();
+      renderer.domElement.remove();
+    };
+  }, [map]);
+
+  const info = selected ? PLACE_INFO[selected.kind] : null;
+  const coords = selected ? getWorldCoords(selected.x, selected.z) : null;
+  const buttonBase =
+    'flex items-center gap-1.5 rounded-[9px] border-[2px] border-[#3d3428] font-black cursor-pointer shadow-[0_4px_12px_rgba(18,13,8,0.35)] transition-colors';
+
+  return (
+    <div className="absolute inset-0" data-testid="world-map">
+      <div ref={mountRef} className="absolute inset-0 touch-none" />
+
+      {/* Placas de nível de cada lugar */}
+      <div className="absolute inset-0 overflow-hidden pointer-events-none">
+        {map.places.map((place) => (
+          <button
+            key={place.id}
+            type="button"
+            ref={(el) => {
+              labelsRef.current[place.id] = el;
+            }}
+            onClick={() => setSelected(place)}
+            aria-label={`${PLACE_INFO[place.kind].name}, nível ${place.kind === 'cidade' ? cityLevel : place.level}`}
+            style={{ display: 'none' }}
+            className="absolute left-0 top-0 items-center gap-1 pointer-events-auto cursor-pointer"
+          >
+            <span className="min-w-[20px] h-[20px] px-1 rounded-full bg-[#3b3124]/92 border-[1.5px] border-[#e4d9be] text-[#fbf8ef] text-[11px] font-black tabular-nums flex items-center justify-center">
+              {place.kind === 'cidade' ? cityLevel : place.level}
+            </span>
+            {place.kind === 'cidade' && (
+              <span className="px-2 py-0.5 rounded-md bg-[#2b3c50]/92 text-[#c9f0a8] text-[11px] font-black whitespace-nowrap">
+                Seu reino
+              </span>
+            )}
+          </button>
+        ))}
+      </div>
+
+      {selected && info && coords && (
+        <aside
+          data-testid="world-place-card"
+          className="absolute top-[64px] right-3 z-30 w-[220px] rounded-[11px] bg-[#f2ede0]/97 border-[2px] border-[#3d3428] text-[#3a3124] shadow-xl overflow-hidden"
+        >
+          <header className="flex items-center justify-between gap-2 px-3 py-1.5 bg-[#b4a688]">
+            <span className="text-[12px] font-black truncate">{info.name}</span>
+            <button
+              type="button"
+              onClick={() => setSelected(null)}
+              aria-label="Fechar"
+              className="w-6 h-6 shrink-0 rounded-md bg-[#f2ede0] flex items-center justify-center cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </header>
+          <div className="px-3 py-2 text-[11px] font-bold leading-snug">
+            <p className="font-black">
+              Nível {selected.kind === 'cidade' ? cityLevel : selected.level} · X:{coords.x} Y:{coords.y}
+            </p>
+            <p>{info.description}</p>
+            {selected.kind !== 'cidade' && (
+              <p className="mt-1 text-[#7e5410]">Coleta e ataque chegam na próxima etapa.</p>
+            )}
+          </div>
+        </aside>
+      )}
+
+      <button
+        type="button"
+        onClick={() => centerCityRef.current?.()}
+        title="Levar a câmera até o seu Castelo"
+        className={`${buttonBase} absolute bottom-3 left-3 z-20 h-[40px] px-3 text-[12px] bg-[#f2ede0]/96 hover:bg-[#fbf8ef] text-[#3a3124]`}
+      >
+        <LocateFixed className="w-4 h-4" />
+        Meu reino
+      </button>
+
+      <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-10 px-3 py-1.5 rounded-full bg-[#3b3124]/90 text-[#fbf8ef] text-[11px] font-black tabular-nums whitespace-nowrap pointer-events-none">
+        X:{view.x} Y:{view.y}
+        <span className="text-[#e4d9be]"> · {view.region}</span>
+      </div>
+
+      <button
+        type="button"
+        data-testid="world-exit-btn"
+        onClick={onExit}
+        className={`${buttonBase} absolute bottom-3 right-3 z-20 h-[52px] px-4 text-[14px] bg-[#d6c9a5] hover:bg-[#e5d9b8] text-[#2c2318]`}
+      >
+        <Castle className="w-5 h-5" />
+        Castelo
+      </button>
+    </div>
+  );
+};

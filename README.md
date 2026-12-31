@@ -12,6 +12,23 @@ App web que mostra o reino em 3D e gera o lugar do Roblox (`.rbxlx`).
   mais viva e menos névoa (o Roblox não aceita shader próprio).
 - **Vila:** caminhos curvos de terra em dois anéis em volta do castelo.
 
+## Mapa do Mundo
+
+O botão **Mundo** (canto de baixo, à direita) sai do Castelo para um mapa grande, visto de
+cima: arraste para andar, aproxime com pinça ou roda do mouse e toque num lugar para ver
+nome, nível e coordenadas. **Castelo** volta para a vila e **Meu reino** centraliza.
+
+- **Tamanho:** 1600 × 1600 studs, cinco regiões (Campos Gerais, Serra da Pedra Alta, Mata
+  das Araucárias, Cerrado do Ipê e Chapada Seca), ruínas, roças, garimpos, acampamentos e
+  criaturas (anta, queixada, lobo-guará e onça-pintada) com nível.
+- **Dados:** `src/game/worldMapSpec.ts` vale para a web e o Roblox e sempre gera o mesmo
+  mapa. A web está em `src/components/WorldViewport.tsx`; o Roblox, em
+  `src/game/worldLuau.ts` (scripts `KingshotMundo` e `KingshotMundoDados`).
+- **Desempenho:** no Roblox as peças são criadas só no aparelho do jogador, em blocos de
+  128 studs perto da câmera; na web o mapa é desenhado em grupos instanciados.
+- **Dia e noite:** o mesmo ciclo da vila; de noite as janelas do seu reino acendem.
+- **Ainda não faz:** coletar recursos, atacar criaturas e ver outros jogadores.
+
 ## Testes
 
 Rodam sozinhos em cada pull request e em cada envio para o `main` (workflow **Testes**):
