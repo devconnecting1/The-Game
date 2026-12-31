@@ -11,12 +11,26 @@ App web que mostra o reino em 3D e gera o lugar do Roblox (`.rbxlx`).
 - **Luz:** na web, material de desenho com três degraus; no Roblox, só peças lisas, cor
   mais viva e menos névoa (o Roblox não aceita shader próprio).
 - **Vila:** caminhos curvos de terra em dois anéis em volta do castelo.
+- **Vale fechado:** fora da área jogável o chão vira planalto, com poucas rochas grandes de
+  contorno irregular (caixas e rampas deitadas), topo claro chanfrado, contrafortes
+  inclinados, pedras e pinheiros no pé (`kingdomMountains.ts`).
+- **Neblina:** quanto mais longe, mais a cor das rochas some na névoa, e sete camadas
+  translúcidas escondem o fim do mapa, na web e no Roblox.
+- **Vida no campo:** plantações, feno, lenha e barracas (`kingdomVillageProps.ts`).
+- **Dia e noite:** luar azul claro, postes com luz quente e janelas acesas.
+- **Celular e tablet:** sem contorno no cenário, sem raios de sol e sem vegetação miúda
+  no Roblox; menos pixels e sombra menor na web.
+- **Só na horizontal:** no Roblox, `ScreenOrientation = LandscapeSensor`; na web, um aviso
+  pede para girar o aparelho.
+- **Barra do topo (Roblox):** começa depois dos botões oficiais e do recorte da câmera do
+  celular, medindo a faixa livre (`ScreenInsets.TopbarSafeInsets`).
 
 ## Mapa do Mundo
 
 O botão **Mundo** (canto de baixo, à direita) sai do Castelo para um mapa grande, visto de
 cima: arraste para andar, aproxime com pinça ou roda do mouse e toque num lugar para ver
-nome, nível e coordenadas. **Castelo** volta para a vila e **Meu reino** centraliza.
+nome, nível e coordenadas. **Castelo** volta para a vila e **Meu reino** centraliza. Na
+pinça (no Mundo e na vila), o ponto do chão entre os dois dedos fica parado sob eles.
 
 - **Tamanho:** 1600 × 1600 studs, cinco regiões (Campos Gerais, Serra da Pedra Alta, Mata
   das Araucárias, Cerrado do Ipê e Chapada Seca), ruínas, roças, garimpos, acampamentos e
@@ -35,7 +49,11 @@ nome, nível e coordenadas. **Castelo** volta para a vila e **Meu reino** centra
   São 1 equipe (Castelo 1 a 4), 2 (5 a 14) ou 3 (15 em diante), e o lugar descansa 5 minutos
   depois. Regras em `src/game/gathering.ts`; no Roblox, o Script `KingshotColeta` (DataStore
   `KingshotColeta_v1`) decide os tempos e entrega a carga.
-- **Ainda não faz:** atacar criaturas e ver outros jogadores.
+- **Bases Bot:** dez castelos vermelhos com nome e nível, de 2 (perto) a 25 (longe). O ataque
+  usa o seu exército inteiro como uma equipe (uma por vez) e só sai se a força das tropas for
+  igual ou maior que a da base; vencendo, o saque de Ouro e Comida chega na volta, sem perder
+  soldados. A base descansa 10 minutos. Regras em `src/game/gathering.ts` (`BOT_RULES`).
+- **Ainda não faz:** atacar criaturas, acampamentos e outros jogadores.
 
 ## Testes
 

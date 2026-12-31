@@ -817,7 +817,7 @@ test('Roblox export disables Reset Character (Regenerar), unused avatar CoreGui,
   assert.ok(xml.includes('SetCore(&quot;ResetButtonCallback&quot;, false)'), 'Exported .rbxlx must disable Regenerar button');
   assert.ok(loadingSrc.includes('SetCore("ResetButtonCallback", false)'), 'LoadingScreen must disable Regenerar immediately');
   assert.ok(clientSrc.includes('SetCore("ResetButtonCallback", false)'), 'Client must disable Regenerar with retries');
-  for (const coreType of ['Health', 'Backpack', 'EmotesMenu']) {
+  for (const coreType of ['Health', 'Backpack', 'EmotesMenu', 'SelfView']) {
     assert.ok(
       clientSrc.includes(`SetCoreGuiEnabled(Enum.CoreGuiType.${coreType}, false)`),
       `Client must disable unused avatar CoreGuiType.${coreType}`,

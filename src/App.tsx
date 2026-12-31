@@ -37,7 +37,7 @@ import {
   type PreviewPlacementSpec,
 } from './components/BaseplateViewport';
 import { WorldViewport } from './components/WorldViewport';
-import { finishGathering, startGathering, type GatherSpot } from './game/gathering';
+import { armyPower, finishGathering, startMarch, type GatherSpot } from './game/gathering';
 import {
   FoodIcon,
   formatCompactGold,
@@ -288,7 +288,7 @@ export default function App() {
   };
 
   const handleGather = (spot: GatherSpot) => {
-    const res = startGathering(kingdom, spot, Date.now());
+    const res = startMarch(kingdom, spot, Date.now());
     if (res.ok) setKingdom(res.state);
     setNotice({ ok: res.ok, text: res.message });
   };
@@ -567,6 +567,7 @@ export default function App() {
         <WorldViewport
           initialClockTime={clockTime}
           cityLevel={displayKeepLv}
+          armyPower={armyPower(displayKingdom.troops)}
           marches={displayKingdom.marches}
           restingNodes={displayKingdom.restingNodes}
           nowMs={nowMs}
@@ -1008,6 +1009,10 @@ export default function App() {
         }}
         onComplete={() => {}}
       />
+
+      <div className="rotate-hint" role="alertdialog">
+        Gire o aparelho para jogar na horizontal
+      </div>
     </div>
   );
 }

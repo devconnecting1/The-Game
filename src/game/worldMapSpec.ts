@@ -43,12 +43,17 @@ export type PrefabKey =
   | 'penedos'
   | 'morro'
   | 'equipe'
-  | 'laje'
+  | 'tropa'
   | 'cidade1'
   | 'cidade2'
   | 'cidade3'
   | 'cidade4'
   | 'cidade5'
+  | 'bot1'
+  | 'bot2'
+  | 'bot3'
+  | 'bot4'
+  | 'bot5'
   | 'ruina'
   | 'roca'
   | 'garimpo'
@@ -67,7 +72,8 @@ export type PlaceKind =
   | 'anta'
   | 'queixada'
   | 'loboGuara'
-  | 'onca';
+  | 'onca'
+  | 'bot';
 
 /** Peça do mundo: além das formas da cena, o canto inclinado (CornerWedgePart). */
 export type WorldPart = ScenePartSpec & { corner?: boolean };
@@ -88,6 +94,8 @@ export interface WorldPlace {
   x: number;
   z: number;
   yaw: number;
+  /** Nome próprio (bases Bot). */
+  name?: string;
 }
 
 export interface WorldMap {
@@ -106,11 +114,12 @@ export const PLACE_INFO: Record<PlaceKind, { name: string; description: string }
   ruina: { name: 'Ruínas antigas', description: 'Restos de um reino esquecido.' },
   roca: { name: 'Roça abandonada', description: 'Fonte de Comida.' },
   garimpo: { name: 'Garimpo de ouro', description: 'Fonte de Ouro.' },
-  acampamento: { name: 'Acampamento de saqueadores', description: 'Inimigos de olho nas estradas.' },
+  acampamento: { name: 'Acampamento de saqueadores', description: 'Saqueadores de olho nos viajantes.' },
   anta: { name: 'Anta', description: 'Criatura mansa dos campos.' },
   queixada: { name: 'Queixada', description: 'Anda em bando e não foge.' },
   loboGuara: { name: 'Lobo-guará', description: 'Caçador solitário do cerrado.' },
   onca: { name: 'Onça-pintada', description: 'A fera mais forte destas terras.' },
+  bot: { name: 'Base inimiga', description: 'Base inimiga (Bot).' },
 };
 
 export type RegionId = 'campo' | 'serra' | 'mata' | 'cerrado' | 'chapada';
@@ -502,9 +511,37 @@ const PREFAB_BUILDERS: Record<PrefabKey, (b: PartBuilder) => void> = {
     block(b, 'Mastro', 0, 1.7, -3, 0.25, 4, 0.25, hex('#5a4630'));
     block(b, 'Bandeira', 0.85, 4.4, -3, 1.7, 1.2, 0.18, hex('#2f63b8'));
   },
-  laje(b) {
-    block(b, 'Laje', 0, -0.05, 0, 3.6, 0.35, 2.6, hex('#cfc7b4'));
-    block(b, 'Laje', 3.2, -0.05, 1.8, 1.8, 0.3, 1.8, hex('#bdb5a3'), 0.5);
+  tropa(b) {
+    // Três soldados com lança e a bandeira do reino (frente para +Z)
+    for (const [x, z] of [
+      [-1.5, 1.6],
+      [1.5, 1.6],
+      [0, -0.6],
+    ]) {
+      block(b, 'Soldado', x, 0, z, 1.1, 2.1, 0.9, hex('#2f63b8'));
+      ball(b, 'Soldado', x, 2.75, z, 1.15, hex('#e6b48a'));
+      round(b, 'Soldado', x, 3.15, z, 1.35, 0.55, hex('#aeb6bd'));
+      block(b, 'Lanca', x + 0.75, 0, z, 0.18, 4.4, 0.18, hex('#5a4630'));
+      pyramid(b, 'Lanca', x + 0.75, 4.4, z, 0.45, 0.8, hex('#cfd6dc'), 0);
+    }
+    block(b, 'Mastro', 0, 0, -2.8, 0.25, 5.8, 0.25, hex('#5a4630'));
+    block(b, 'Bandeira', 0.95, 4.3, -2.8, 1.9, 1.4, 0.18, hex('#2f63b8'));
+  },
+  // Bases Bot: os mesmos cinco castelos, em vermelho e ferro, para ler como inimigo
+  bot1(b) {
+    enemyCastle(b, 'cidade1');
+  },
+  bot2(b) {
+    enemyCastle(b, 'cidade2');
+  },
+  bot3(b) {
+    enemyCastle(b, 'cidade3');
+  },
+  bot4(b) {
+    enemyCastle(b, 'cidade4');
+  },
+  bot5(b) {
+    enemyCastle(b, 'cidade5');
   },
   // O seu reino: cinco versões, uma a cada 5 níveis, sem torres nos cantos.
   // Mesma família do Castelo da vila: palha e madeira, telha, depois pedra, azul e ouro.
@@ -781,6 +818,38 @@ const PREFAB_BUILDERS: Record<PrefabKey, (b: PartBuilder) => void> = {
   },
 };
 
+/** Cores do seu reino trocadas pelas dos Bots. */
+const ENEMY_COLORS = new Map<string, RGB>(
+  (
+    [
+      [KPAL.royalBlue, hex('#9e2b25')],
+      [KPAL.royalBlueLight, hex('#d8453a')],
+      [KPAL.citadelRoofLight, hex('#b5443a')],
+      [KPAL.citadelRoofMid, hex('#93302a')],
+      [KPAL.citadelRoofDark, hex('#6d221f')],
+      [KPAL.shingleLight, hex('#8e3a30')],
+      [KPAL.shingleDark, hex('#672a25')],
+      [KPAL.thatchBright, hex('#8a4a36')],
+      [KPAL.thatchDark, hex('#6e3426')],
+      [KPAL.thatchShade, hex('#452119')],
+      [KPAL.gold, hex('#3b3431')],
+      [KPAL.goldBright, hex('#575049')],
+      [KPAL.pathBase, hex('#8f6f4c')],
+      [KPAL.apronStone, hex('#8d8378')],
+      [KPAL.stoneLight, hex('#9d9488')],
+      [hex('#e9e2d2'), hex('#b3a695')],
+    ] as Array<[RGB, RGB]>
+  ).map(([from, to]) => [from.join(','), to])
+);
+
+function enemyCastle(b: PartBuilder, model: 'cidade1' | 'cidade2' | 'cidade3' | 'cidade4' | 'cidade5'): void {
+  const start = b.parts.length;
+  PREFAB_BUILDERS[model](b);
+  for (const part of b.parts.slice(start)) {
+    part.color = ENEMY_COLORS.get(part.color.join(',')) ?? part.color;
+  }
+}
+
 export const WORLD_PREFABS = Object.fromEntries(
   (Object.keys(PREFAB_BUILDERS) as PrefabKey[]).map((key) => {
     const b = new PartBuilder();
@@ -800,6 +869,7 @@ export const PLACE_SCALE: Record<PlaceKind, number> = {
   queixada: 1.25,
   loboGuara: 1.25,
   onca: 1.3,
+  bot: 0.85,
 };
 
 /** Altura da placa de nível acima do chão. */
@@ -813,6 +883,7 @@ export const PLACE_LABEL_HEIGHT: Record<PlaceKind, number> = {
   queixada: 9,
   loboGuara: 15,
   onca: 12,
+  bot: 17, // cresce com o castelo da base: use placeLabelHeight
 };
 
 /** Altura da placa do seu reino em cada uma das cinco versões. */
@@ -826,12 +897,26 @@ export function cityTier(level: number): 1 | 2 | 3 | 4 | 5 {
 /** Modelo, posição e tamanho de um lugar; o seu reino depende do nível do Castelo. */
 export function placeInstance(place: WorldPlace, cityLevel: number): PropInstance {
   return {
-    prefab: place.kind === 'cidade' ? `cidade${cityTier(cityLevel)}` : place.kind,
+    prefab:
+      place.kind === 'cidade'
+        ? `cidade${cityTier(cityLevel)}`
+        : place.kind === 'bot'
+          ? `bot${cityTier(place.level)}`
+          : place.kind,
     x: place.x,
     z: place.z,
     yaw: place.yaw,
     scale: PLACE_SCALE[place.kind],
   };
+}
+
+/** Altura da placa: nos castelos (o seu e os dos Bots) depende do tamanho do modelo. */
+export function placeLabelHeight(place: WorldPlace, cityLevel: number): number {
+  if (place.kind === 'cidade') return CITY_LABEL_HEIGHT[cityTier(cityLevel) - 1];
+  if (place.kind === 'bot') {
+    return Math.round(CITY_LABEL_HEIGHT[cityTier(place.level) - 1] * PLACE_SCALE.bot);
+  }
+  return PLACE_LABEL_HEIGHT[place.kind];
 }
 
 /** Modelo já posicionado, girado e escalado (usado na web). */
@@ -873,6 +958,22 @@ function isFree(list: Keepout[], x: number, z: number, radius: number): boolean 
 
 const PLACE_RADIUS = 18;
 const CITY_RADIUS = 34;
+const BOT_RADIUS = 30;
+
+/** Bases Bot fixas: quanto mais longe do seu Castelo, maior o nível. */
+const BOT_BASES: Array<[string, number, number, number]> = [
+  // nome, x, z, nível
+  ['Toca do Gavião', 130, -12, 2],
+  ['Paliçada do Zeca Brabo', -150, -130, 4],
+  ['Reduto da Capoeira', 40, 250, 6],
+  ['Forte Pedra Lascada', 250, -190, 9],
+  ['Vila do Coronel Tibúrcio', -330, 130, 11],
+  ['Fortim do Carcará', 330, 260, 14],
+  ['Castelo do Barão Jurandir', -390, -300, 16],
+  ['Cidadela da Serra Negra', 180, -540, 19],
+  ['Fortaleza do Capitão Severino', -300, 560, 22],
+  ['Trono do Rei Vermelho', 540, -470, 25],
+];
 
 /** Primeira tela ao abrir o Mundo, montada à mão em volta do Castelo. */
 const STARTER_PLACES: Array<[PlaceKind, number, number, number]> = [
@@ -1050,30 +1151,22 @@ export function buildWorldMap(): WorldMap {
     }
   }
 
-  // Caminhos de pedra do Castelo até os lugares mais próximos
-  const paths: Array<[number, number]> = [
-    [6, 62],
-    [-90, -16],
-    [98, 38],
-  ];
-  paths.forEach(([tx, tz], p) => {
-    const length = Math.hypot(tx, tz);
-    const nx = -tz / length;
-    const nz = tx / length;
-    for (let d = 22; d < length; d += 6.5) {
-      const t = d / length;
-      const bend = Math.sin(t * Math.PI) * (p % 2 ? -13 : 13);
-      const x = tx * t + nx * bend + (hash2(p, Math.round(d), 71) - 0.5) * 3;
-      const z = tz * t + nz * bend + (hash2(p, Math.round(d), 72) - 0.5) * 3;
-      props.push({
-        prefab: 'laje',
-        x,
-        z,
-        yaw: Math.atan2(tx, tz) + (hash2(p, Math.round(d), 73) - 0.5) * 0.7,
-        scale: 1,
-      });
-      keep.push({ x, z, r: 3 });
+  // As bases Bot entram depois: assim os outros lugares mantêm o mesmo id que já foi salvo,
+  // e só sai o que ficaria em cima de uma base
+  for (let i = landmarks.length - 1; i >= 0; i--) {
+    const m = landmarks[i];
+    const radius = MOUNTAIN_RADIUS[m.prefab as MountainKey] * m.scale + BOT_RADIUS;
+    if (BOT_BASES.some(([, x, z]) => Math.hypot(m.x - x, m.z - z) < radius)) landmarks.splice(i, 1);
+  }
+  for (let i = places.length - 1; i > 0; i--) {
+    const p = places[i];
+    if (BOT_BASES.some(([, x, z]) => Math.hypot(p.x - x, p.z - z) < BOT_RADIUS + PLACE_RADIUS)) {
+      places.splice(i, 1);
     }
+  }
+  BOT_BASES.forEach(([name, x, z, level], i) => {
+    places.push({ id: `bot-${i + 1}`, kind: 'bot', name, level, x, z, yaw: 0 });
+    keep.push({ x, z, r: BOT_RADIUS });
   });
 
   // Vegetação e pedras, bloco por bloco

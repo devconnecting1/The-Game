@@ -1,10 +1,11 @@
 /**
- * Coleta no Roblox: o servidor decide tempos e cargas; o cliente só pede e desenha.
+ * Equipes no Roblox (coleta e ataque às bases Bot): o servidor decide tempos, forças e
+ * cargas; o cliente só pede e desenha.
  * As regras vêm do módulo de dados do mundo (as mesmas de gathering.ts na web).
  * É um Script à parte: não mexe nas variáveis do servidor principal.
  */
 export function buildGatherServerLuau(): string {
-  return `-- Coleta no Mapa do Mundo (servidor)
+  return `-- Coleta e ataque no Mapa do Mundo (servidor)
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local DataStoreService = game:GetService("DataStoreService")
@@ -13,6 +14,7 @@ local Workspace = game:GetService("Workspace")
 
 local DATA = require(ReplicatedStorage:WaitForChild("KingshotMundoDados"))
 local RULES = DATA.coleta
+local ATTACK = DATA.ataque
 local remotes = ReplicatedStorage:WaitForChild("KingshotRemotes")
 local notice = remotes:WaitForChild("ActionNotice")
 
@@ -62,7 +64,7 @@ local function sanitize(saved)
 	for _, march in ipairs(typeof(saved.marches) == "table" and saved.marches or {}) do
 		if typeof(march) == "table" and places[march.placeId] and tonumber(march.returnAt) and tonumber(march.amount)
 			and tonumber(march.startedAt) and tonumber(march.arriveAt) and tonumber(march.leaveAt)
-			and RULES.porNivel[march.kind] and #state.marches < 3 then
+			and (RULES.porNivel[march.kind] or march.kind == "bot") and #state.marches < 3 then
 			table.insert(state.marches, march)
 		end
 	end
@@ -101,10 +103,16 @@ request.OnServerEvent:Connect(function(player, placeId)
 	lastRequest[player.UserId] = os.clock()
 	local state = states[player.UserId]
 	local place = places[placeId]
-	if not state or not place or not RULES.porNivel[place.kind] then return end
+	if not state or not place then return end
+	local isBot = place.kind == "bot"
+	if not isBot and not RULES.porNivel[place.kind] then return end
 	local level = math.clamp(player:GetAttribute("CasteloNivel") or 1, 1, #RULES.equipes)
 	for _, march in ipairs(state.marches) do
 		if march.placeId == placeId then return end
+		if isBot and march.kind == "bot" then
+			notice:FireClient(player, "warn", "Seu exército já está em um ataque.")
+			return
+		end
 	end
 	if #state.marches >= RULES.equipes[level] then
 		notice:FireClient(player, "warn", "Todas as equipes estão fora. Espere uma voltar.")
@@ -112,16 +120,27 @@ request.OnServerEvent:Connect(function(player, placeId)
 	end
 	local time = now()
 	if (state.rest[placeId] or 0) > time then
-		notice:FireClient(player, "warn", "Este lugar ainda está se recuperando.")
+		notice:FireClient(player, "warn", isBot and "Esta base ainda está se recompondo." or "Este lugar ainda está se recuperando.")
 		return
+	end
+	if isBot then
+		local power = player:GetAttribute("ForcaTropas") or 0
+		local needed = ATTACK.forca[place.level]
+		if power < needed then
+			notice:FireClient(player, "warn", "Força insuficiente: " .. power .. " de " .. needed .. ". Treine mais tropas.")
+			return
+		end
 	end
 	local travel = math.floor(RULES.viagemBase + math.sqrt(place.x * place.x + place.z * place.z) / RULES.velocidade + 0.5)
 	local arriveAt = time + travel
-	local leaveAt = arriveAt + RULES.base + place.level * RULES.porNivelSegundos
+	local work = isBot and ATTACK.base + place.level * ATTACK.porNivelSegundos
+		or RULES.base + place.level * RULES.porNivelSegundos
+	local leaveAt = arriveAt + work
 	table.insert(state.marches, {
 		placeId = placeId,
 		kind = place.kind,
-		amount = RULES.porNivel[place.kind] * place.level,
+		amount = isBot and ATTACK.ouro * place.level or RULES.porNivel[place.kind] * place.level,
+		food = isBot and ATTACK.comida * place.level or nil,
 		startedAt = time,
 		arriveAt = arriveAt,
 		leaveAt = leaveAt,
@@ -140,15 +159,21 @@ local function finish(player)
 	for i = #state.marches, 1, -1 do
 		local march = state.marches[i]
 		if march.returnAt <= time then
+			local isBot = march.kind == "bot"
 			local isFood = march.kind == "roca"
 			local value = stats:FindFirstChild(isFood and "Comida" or "Ouro")
-			if value then
+			local food = stats:FindFirstChild("Comida")
+			if value and food then
 				value.Value += march.amount
+				if isBot then food.Value += tonumber(march.food) or 0 end
 				table.remove(state.marches, i)
-				local restUntil = march.returnAt + RULES.descanso
+				local restUntil = march.returnAt + (isBot and ATTACK.descanso or RULES.descanso)
 				if restUntil > time then state.rest[march.placeId] = restUntil end
 				changed = true
-				notice:FireClient(player, "info", "Equipe de volta: +" .. march.amount .. (isFood and " Comida." or " Ouro."))
+				local message = isBot
+					and ("Vitória! Saque: +" .. march.amount .. " Ouro e +" .. (tonumber(march.food) or 0) .. " Comida.")
+					or ("Equipe de volta: +" .. march.amount .. (isFood and " Comida." or " Ouro."))
+				notice:FireClient(player, "info", message)
 			end
 		end
 	end

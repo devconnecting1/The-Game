@@ -509,6 +509,11 @@ local function sendPlayerState(player)
 	SyncStateRE:FireClient(player, pState.plots, pState.troops, pState.wallTier, getPlayerMaxBuilders(pState))
 	-- O Script da coleta lê o nível do Castelo por aqui
 	player:SetAttribute("CasteloNivel", (pState.plots.centro and pState.plots.centro.level) or 1)
+	-- Força das tropas para os ataques do Mundo (o Script KingshotColeta confere)
+	local troops = pState.troops or {}
+	player:SetAttribute("ForcaTropas", (troops.archer or 0) * TROOP_STATS.archer.power
+		+ (troops.shield or 0) * TROOP_STATS.shield.power
+		+ (troops.knight or 0) * TROOP_STATS.knight.power)
 end
 
 local function markPlayerDirty(player)
@@ -1527,14 +1532,14 @@ local INITIAL_CLOCK_TIME = 13.4
 local HOURS_PER_SECOND = 24 / DAY_NIGHT_CYCLE_SECONDS
 
 local SKY_KEYS = {
-	{ h = 0.0,  br = 0.72, amb = Color3.fromRGB(44, 58, 86),    outAmb = Color3.fromRGB(64, 84, 122),   atm = Color3.fromRGB(28, 40, 68),    decay = Color3.fromRGB(16, 24, 46),   dens = 0.22, env = 0.42, spec = 0.22, soft = 0.56, exp = 0.05,  haze = 0.90, glare = 0.00, sr = 0.00, ccCon = 0.11, ccSat = 0.14, ccTint = Color3.fromRGB(224, 232, 248), topShift = Color3.fromRGB(162, 186, 224), botShift = Color3.fromRGB(48, 62, 92) },
-	{ h = 5.0,  br = 0.92, amb = Color3.fromRGB(70, 68, 94),    outAmb = Color3.fromRGB(96, 94, 124),   atm = Color3.fromRGB(86, 79, 112),   decay = Color3.fromRGB(52, 54, 84),   dens = 0.21, env = 0.52, spec = 0.25, soft = 0.48, exp = 0.02,  haze = 1.05, glare = 0.08, sr = 0.02, ccCon = 0.12, ccSat = 0.18,  ccTint = Color3.fromRGB(238, 228, 238), topShift = Color3.fromRGB(212, 178, 176), botShift = Color3.fromRGB(82, 86, 118) },
-	{ h = 6.4,  br = 1.92, amb = Color3.fromRGB(124, 114, 108), outAmb = Color3.fromRGB(156, 134, 116), atm = Color3.fromRGB(245, 184, 133), decay = Color3.fromRGB(190, 140, 112),dens = 0.18, env = 0.72, spec = 0.32, soft = 0.38, exp = -0.02, haze = 1.15, glare = 0.18, sr = 0.10, ccCon = 0.13, ccSat = 0.22,  ccTint = Color3.fromRGB(255, 242, 226), topShift = Color3.fromRGB(255, 214, 168), botShift = Color3.fromRGB(156, 152, 168) },
-	{ h = 9.0,  br = 2.32, amb = Color3.fromRGB(126, 148, 170), outAmb = Color3.fromRGB(148, 168, 186), atm = Color3.fromRGB(200, 228, 240), decay = Color3.fromRGB(142, 188, 224),dens = 0.15, env = 0.84, spec = 0.34, soft = 0.28, exp = -0.05, haze = 0.72, glare = 0.08, sr = 0.06, ccCon = 0.12, ccSat = 0.22,  ccTint = Color3.fromRGB(255, 251, 244), topShift = Color3.fromRGB(250, 240, 220), botShift = Color3.fromRGB(178, 198, 218) },
-	{ h = 13.4, br = 2.48, amb = Color3.fromRGB(126, 148, 170), outAmb = Color3.fromRGB(152, 172, 190), atm = Color3.fromRGB(200, 228, 240), decay = Color3.fromRGB(142, 188, 224),dens = 0.14, env = 0.88, spec = 0.32, soft = 0.26, exp = -0.06, haze = 0.65, glare = 0.06, sr = 0.05, ccCon = 0.12, ccSat = 0.22,  ccTint = Color3.fromRGB(255, 252, 246), topShift = Color3.fromRGB(252, 244, 224), botShift = Color3.fromRGB(182, 200, 220) },
-	{ h = 17.5, br = 1.98, amb = Color3.fromRGB(128, 104, 102), outAmb = Color3.fromRGB(158, 118, 102), atm = Color3.fromRGB(248, 158, 102), decay = Color3.fromRGB(168, 112, 108),dens = 0.19, env = 0.68, spec = 0.34, soft = 0.42, exp = -0.02, haze = 1.15, glare = 0.20, sr = 0.11, ccCon = 0.13, ccSat = 0.22,  ccTint = Color3.fromRGB(255, 236, 218), topShift = Color3.fromRGB(255, 198, 148), botShift = Color3.fromRGB(142, 128, 148) },
-	{ h = 19.2, br = 0.86, amb = Color3.fromRGB(58, 60, 88),    outAmb = Color3.fromRGB(78, 84, 118),   atm = Color3.fromRGB(79, 66, 99),    decay = Color3.fromRGB(36, 40, 68),   dens = 0.22, env = 0.46, spec = 0.24, soft = 0.52, exp = 0.03,  haze = 0.98, glare = 0.04, sr = 0.01, ccCon = 0.11, ccSat = 0.16,  ccTint = Color3.fromRGB(228, 226, 244), topShift = Color3.fromRGB(172, 168, 208), botShift = Color3.fromRGB(60, 68, 98) },
-	{ h = 24.0, br = 0.72, amb = Color3.fromRGB(44, 58, 86),    outAmb = Color3.fromRGB(64, 84, 122),   atm = Color3.fromRGB(28, 40, 68),    decay = Color3.fromRGB(16, 24, 46),   dens = 0.22, env = 0.42, spec = 0.22, soft = 0.56, exp = 0.05,  haze = 0.90, glare = 0.00, sr = 0.00, ccCon = 0.11, ccSat = 0.14, ccTint = Color3.fromRGB(224, 232, 248), topShift = Color3.fromRGB(162, 186, 224), botShift = Color3.fromRGB(48, 62, 92) },
+	{ h = 0.0,  br = 2.1, amb = Color3.fromRGB(134, 150, 200),    outAmb = Color3.fromRGB(166, 186, 236),   atm = Color3.fromRGB(112, 140, 198),    decay = Color3.fromRGB(72, 96, 154),   dens = 0.15, env = 0.5, spec = 0.22, soft = 0.56, exp = 0.3,  haze = 0.6, glare = 0.00, sr = 0.00, ccCon = 0.07, ccSat = 0.16, ccTint = Color3.fromRGB(228, 236, 255), topShift = Color3.fromRGB(170, 198, 255), botShift = Color3.fromRGB(118, 136, 188) },
+	{ h = 5.0,  br = 1.95, amb = Color3.fromRGB(138, 132, 168),    outAmb = Color3.fromRGB(170, 160, 204),   atm = Color3.fromRGB(146, 128, 170),   decay = Color3.fromRGB(80, 80, 118),   dens = 0.17, env = 0.52, spec = 0.25, soft = 0.48, exp = 0.2,  haze = 1.05, glare = 0.08, sr = 0.02, ccCon = 0.09, ccSat = 0.22,  ccTint = Color3.fromRGB(238, 228, 238), topShift = Color3.fromRGB(212, 178, 176), botShift = Color3.fromRGB(82, 86, 118) },
+	{ h = 6.4,  br = 2.1, amb = Color3.fromRGB(124, 114, 108), outAmb = Color3.fromRGB(156, 134, 116), atm = Color3.fromRGB(255, 180, 130), decay = Color3.fromRGB(190, 140, 112),dens = 0.18, env = 0.72, spec = 0.32, soft = 0.38, exp = -0.02, haze = 1.15, glare = 0.3, sr = 0.16, ccCon = 0.13, ccSat = 0.28,  ccTint = Color3.fromRGB(255, 236, 214), topShift = Color3.fromRGB(255, 204, 150), botShift = Color3.fromRGB(156, 152, 168) },
+	{ h = 9.0,  br = 2.45, amb = Color3.fromRGB(126, 148, 170), outAmb = Color3.fromRGB(148, 168, 186), atm = Color3.fromRGB(200, 228, 240), decay = Color3.fromRGB(142, 188, 224),dens = 0.15, env = 0.84, spec = 0.34, soft = 0.28, exp = -0.05, haze = 0.72, glare = 0.08, sr = 0.06, ccCon = 0.12, ccSat = 0.26,  ccTint = Color3.fromRGB(255, 248, 232), topShift = Color3.fromRGB(255, 238, 206), botShift = Color3.fromRGB(178, 198, 218) },
+	{ h = 13.4, br = 2.6, amb = Color3.fromRGB(126, 148, 170), outAmb = Color3.fromRGB(152, 172, 190), atm = Color3.fromRGB(200, 228, 240), decay = Color3.fromRGB(142, 188, 224),dens = 0.14, env = 0.88, spec = 0.32, soft = 0.26, exp = -0.06, haze = 0.65, glare = 0.06, sr = 0.05, ccCon = 0.12, ccSat = 0.26,  ccTint = Color3.fromRGB(255, 249, 236), topShift = Color3.fromRGB(252, 244, 224), botShift = Color3.fromRGB(182, 200, 220) },
+	{ h = 17.5, br = 2.15, amb = Color3.fromRGB(128, 104, 102), outAmb = Color3.fromRGB(158, 118, 102), atm = Color3.fromRGB(255, 140, 92), decay = Color3.fromRGB(168, 112, 108),dens = 0.19, env = 0.68, spec = 0.34, soft = 0.42, exp = -0.02, haze = 1.15, glare = 0.34, sr = 0.18, ccCon = 0.13, ccSat = 0.3,  ccTint = Color3.fromRGB(255, 226, 200), topShift = Color3.fromRGB(255, 180, 118), botShift = Color3.fromRGB(150, 116, 160) },
+	{ h = 19.2, br = 1.95, amb = Color3.fromRGB(134, 128, 178),    outAmb = Color3.fromRGB(166, 158, 218),   atm = Color3.fromRGB(138, 112, 166),    decay = Color3.fromRGB(68, 76, 122),   dens = 0.17, env = 0.46, spec = 0.24, soft = 0.52, exp = 0.24,  haze = 0.98, glare = 0.04, sr = 0.01, ccCon = 0.08, ccSat = 0.22,  ccTint = Color3.fromRGB(228, 226, 244), topShift = Color3.fromRGB(172, 168, 208), botShift = Color3.fromRGB(60, 68, 98) },
+	{ h = 24.0, br = 2.1, amb = Color3.fromRGB(134, 150, 200),    outAmb = Color3.fromRGB(166, 186, 236),   atm = Color3.fromRGB(112, 140, 198),    decay = Color3.fromRGB(72, 96, 154),   dens = 0.15, env = 0.5, spec = 0.22, soft = 0.56, exp = 0.3,  haze = 0.6, glare = 0.00, sr = 0.00, ccCon = 0.07, ccSat = 0.16, ccTint = Color3.fromRGB(228, 236, 255), topShift = Color3.fromRGB(170, 198, 255), botShift = Color3.fromRGB(118, 136, 188) },
 }
 
 local function smoothstep(t)
@@ -1564,16 +1569,24 @@ local LAMP_OFF_COLOR = Color3.fromRGB(210, 200, 174)
 local LAMP_ON_COLOR = Color3.fromRGB(255, 212, 146)
 local LAMP_LIGHT_COLOR = Color3.fromRGB(255, 206, 138)
 local autoLamps = {}
+local lastServerLampFactor = -1
 
 local function registerAutoLamp(inst)
-	if not inst:IsA("BasePart") or not isAutoLampName(inst.Name) then return end
-	if autoLamps[inst] then return end
+	if not inst:IsA("BasePart") or autoLamps[inst] then return end
+	-- Janelas acesas à noite: só brilho, sem luz extra para não pesar no celular
+	if inst.Name:find("WinGlass") or inst.Name:find("WinBack") then
+		autoLamps[inst] = { window = true, color = inst.Color, material = inst.Material }
+		lastServerLampFactor = -1
+		return
+	end
+	if not isAutoLampName(inst.Name) then return end
+	lastServerLampFactor = -1
 	local light = inst:FindFirstChild("AutoLampLight")
 	if not light then
 		light = Instance.new("PointLight")
 		light.Name = "AutoLampLight"
 		light.Color = LAMP_LIGHT_COLOR
-		light.Range = inst.Name:match("^LampBulb_") and 44 or 34
+		light.Range = inst.Name:match("^LampBulb_") and 52 or 36
 		light.Shadows = false
 		light.Brightness = 0
 		light.Enabled = false
@@ -1584,7 +1597,7 @@ local function registerAutoLamp(inst)
 	inst.CanTouch = false
 	autoLamps[inst] = {
 		light = light,
-		maxBrightness = inst.Name:match("^LampBulb_") and 0.52 or 0.36,
+		maxBrightness = inst.Name:match("^LampBulb_") and 1.05 or 0.6,
 	}
 end
 
@@ -1596,7 +1609,6 @@ Workspace.DescendantRemoving:Connect(function(inst)
 	autoLamps[inst] = nil
 end)
 
-local lastServerLampFactor = -1
 local function applyAutoLamps(clockHour)
 	local factor = getLampFactor(clockHour)
 	if math.abs(factor - lastServerLampFactor) <= 0.005 then return end
@@ -1605,7 +1617,10 @@ local function applyAutoLamps(clockHour)
 	local bulbCol = LAMP_OFF_COLOR:Lerp(LAMP_ON_COLOR, factor)
 	for part, info in pairs(autoLamps) do
 		if part.Parent then
-			if isLit then
+			if info.window then
+				part.Material = factor > 0.4 and Enum.Material.Neon or info.material
+				part.Color = factor > 0.4 and Color3.fromRGB(255, 196, 110) or info.color
+			elseif isLit then
 				part.Material = Enum.Material.Neon
 				part.Color = bulbCol
 				part.Transparency = 0.08 + (1 - factor) * 0.14
@@ -1759,6 +1774,8 @@ do
 		pcall(function() starterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Health, false) end)
 		pcall(function() starterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false) end)
 		pcall(function() starterGui:SetCoreGuiEnabled(Enum.CoreGuiType.EmotesMenu, false) end)
+		-- Sem avatar, o "Self View" do chat de voz vira um quadrado vazio boiando na tela
+		pcall(function() starterGui:SetCoreGuiEnabled(Enum.CoreGuiType.SelfView, false) end)
 		for _ = 1, 40 do
 			local okReset = pcall(function()
 				starterGui:SetCore("ResetButtonCallback", false)
@@ -2056,6 +2073,8 @@ do
 		pcall(function() starterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Health, false) end)
 		pcall(function() starterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false) end)
 		pcall(function() starterGui:SetCoreGuiEnabled(Enum.CoreGuiType.EmotesMenu, false) end)
+		-- Sem avatar, o "Self View" do chat de voz vira um quadrado vazio boiando na tela
+		pcall(function() starterGui:SetCoreGuiEnabled(Enum.CoreGuiType.SelfView, false) end)
 		for _ = 1, 40 do
 			local okReset = pcall(function()
 				starterGui:SetCore("ResetButtonCallback", false)
@@ -2174,7 +2193,7 @@ local freeCamApi = {}
 do
 	local CAM_MIN_X = -98
 	local CAM_MAX_X = 108
-	local CAM_MIN_Z = -58
+	local CAM_MIN_Z = -68
 	local CAM_MAX_Z = 152
 	local CAM_TARGET_Y = 2
 	local FREE_CAM_MAX_YAW_RAD = 0.49
@@ -2277,6 +2296,41 @@ do
 	freeCamApi.zoom = function(zoomInAmount)
 		cancelModalReturn()
 		goalDist = math.clamp(goalDist - zoomInAmount, FREE_CAM_MIN_DIST, FREE_CAM_MAX_DIST)
+	end
+
+	-- Dois dedos: o ponto do chão entre eles fica parado sob os dedos, sem saltar
+	freeCamApi.pinch = function(prevA, prevB, curA, curB)
+		local cam = Workspace.CurrentCamera
+		if not cam or isModalFocused then return end
+		cancelModalReturn()
+		-- A câmera vai direto ao destino, sem suavizar, para o ponto sob os dedos ser o certo
+		local function place()
+			freeTarget, freeYaw, freePolar, freeDist = goalFreeTarget, goalYaw, goalPolar, goalDist
+			curTarget = freeTarget
+			curPos = computeFreePos(freeTarget, freeYaw, freePolar, freeDist)
+			cam.CFrame = CFrame.lookAt(curPos, curTarget)
+		end
+		local function ground(screen)
+			local ray = cam:ScreenPointToRay(screen.X, screen.Y)
+			if ray.Direction.Y > -0.05 then return nil end
+			return ray.Origin + ray.Direction * ((CAM_TARGET_Y - ray.Origin.Y) / ray.Direction.Y)
+		end
+		place()
+		local anchor = ground((prevA + prevB) / 2)
+		if not anchor then return end
+		local before, after = (prevA - prevB).Magnitude, (curA - curB).Magnitude
+		local factor = (before > 20 and after > 20) and math.clamp(before / after, 0.75, 1.33) or 1
+		local newDist = math.clamp(goalDist * factor, FREE_CAM_MIN_DIST, FREE_CAM_MAX_DIST)
+		local k = newDist / goalDist
+		goalDist = newDist
+		goalFreeTarget = clampTarget(anchor.X + (goalFreeTarget.X - anchor.X) * k, anchor.Z + (goalFreeTarget.Z - anchor.Z) * k)
+		place()
+		local under = ground((curA + curB) / 2)
+		if under then
+			goalFreeTarget = clampTarget(goalFreeTarget.X + anchor.X - under.X, goalFreeTarget.Z + anchor.Z - under.Z)
+			place()
+		end
+		currentZone = getZoneFromTarget(goalFreeTarget.X, goalFreeTarget.Z)
 	end
 
 	freeCamApi.focusZone = function(zone)
@@ -2430,6 +2484,33 @@ local function cloudOpacityAt(x, z)
 	local t = math.clamp(minDist / CLOUD_FADE_FEATHER, 0, 1)
 	local s = t * t * (3 - 2 * t)
 	return CLOUD_REGION_OPACITY + (CLOUD_OUTER_OPACITY - CLOUD_REGION_OPACITY) * s
+end
+
+do
+	-- O jogo é só na horizontal
+	pcall(function()
+		player:WaitForChild("PlayerGui").ScreenOrientation = Enum.ScreenOrientation.LandscapeSensor
+	end)
+
+	-- Celular e tablet: sem contorno no cenário, sem raios de sol, sem vegetação miúda
+	if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then
+		local rays = Lighting:FindFirstChildOfClass("SunRaysEffect")
+		if rays then rays.Enabled = false end
+		local scenery = Workspace:FindFirstChild("CenarioDesenho")
+		local outline = scenery and scenery:FindFirstChild("ContornoDesenho")
+		if outline then outline:Destroy() end
+		for _, child in ipairs(Workspace:GetChildren()) do
+			local n = child.Name
+			if n:match("^GrassTuft") or n:match("^MeadowFern") or n:match("^CloverMat") then
+				child:Destroy()
+			end
+		end
+		if scenery then
+			for _, child in ipairs(scenery:GetChildren()) do
+				if child:IsA("BasePart") then child.CastShadow = false end
+			end
+		end
+	end
 end
 
 local cloudGroups = {}
@@ -3729,13 +3810,39 @@ do
 	local isOrbiting = false
 	local lastX = 0
 	local lastY = 0
-	local lastPinchScale = 1
 	local FREE_CAM_ZOOM_STEP = 14
+	-- Cada dedo é seguido pelo seu InputObject: misturar a posição de um com a do outro
+	-- fazia a câmera saltar para o outro lado
+	local fingers = {}
+
+	local function liveFingers()
+		for i = #fingers, 1, -1 do
+			local state = fingers[i].input.UserInputState
+			if state == Enum.UserInputState.End or state == Enum.UserInputState.Cancel then
+				table.remove(fingers, i)
+			end
+		end
+		return fingers
+	end
+
+	local function findFinger(input)
+		for i, finger in ipairs(fingers) do
+			if finger.input == input then return finger, i end
+		end
+		return nil
+	end
 
 	UserInputService.InputBegan:Connect(function(input, gameProcessed)
 		if gameProcessed or modalBg.Visible or player:GetAttribute("NoMundo") then return end
-		if input.UserInputType == Enum.UserInputType.MouseButton1
-			or input.UserInputType == Enum.UserInputType.Touch then
+		if input.UserInputType == Enum.UserInputType.Touch then
+			liveFingers()
+			table.insert(fingers, { input = input, last = Vector2.new(input.Position.X, input.Position.Y) })
+			if #fingers == 1 then
+				dragMovedPx = 0
+			else
+				dragMovedPx += 100 -- gesto de dois dedos nunca conta como toque num terreno
+			end
+		elseif input.UserInputType == Enum.UserInputType.MouseButton1 then
 			isPanning = true
 			lastX = input.Position.X
 			lastY = input.Position.Y
@@ -3756,9 +3863,27 @@ do
 			end
 			return
 		end
+		if input.UserInputType == Enum.UserInputType.Touch then
+			local finger, index = findFinger(input)
+			if not finger then return end
+			local previous = finger.last
+			local position = Vector2.new(input.Position.X, input.Position.Y)
+			finger.last = position
+			if #liveFingers() >= 2 then
+				if index > 2 then return end
+				local a, b = fingers[1], fingers[2]
+				freeCamApi.pinch(a == finger and previous or a.last, b == finger and previous or b.last, a.last, b.last)
+			else
+				local delta = position - previous
+				dragMovedPx += math.abs(delta.X) + math.abs(delta.Y)
+				if dragMovedPx > 6 then
+					freeCamApi.pan(delta.X, delta.Y)
+				end
+			end
+			return
+		end
 		if not isPanning and not isOrbiting then return end
-		if input.UserInputType == Enum.UserInputType.MouseMovement
-			or input.UserInputType == Enum.UserInputType.Touch then
+		if input.UserInputType == Enum.UserInputType.MouseMovement then
 			local dx = input.Position.X - lastX
 			local dy = input.Position.Y - lastY
 			lastX = input.Position.X
@@ -3775,23 +3900,14 @@ do
 	end)
 
 	UserInputService.InputEnded:Connect(function(input)
-		if input.UserInputType == Enum.UserInputType.MouseButton1
-			or input.UserInputType == Enum.UserInputType.Touch then
+		if input.UserInputType == Enum.UserInputType.Touch then
+			local _, index = findFinger(input)
+			if index then table.remove(fingers, index) end
+		elseif input.UserInputType == Enum.UserInputType.MouseButton1 then
 			isPanning = false
 		elseif input.UserInputType == Enum.UserInputType.MouseButton2
 			or input.UserInputType == Enum.UserInputType.MouseButton3 then
 			isOrbiting = false
-		end
-	end)
-
-	UserInputService.TouchPinch:Connect(function(_, scale, _, state, gameProcessed)
-		if gameProcessed or modalBg.Visible or player:GetAttribute("NoMundo") then return end
-		if state == Enum.UserInputState.Begin then
-			lastPinchScale = scale or 1
-		elseif state == Enum.UserInputState.Change then
-			local cur = scale or 1
-			freeCamApi.zoom((cur - lastPinchScale) * 140)
-			lastPinchScale = cur
 		end
 	end)
 end
@@ -4825,6 +4941,25 @@ local tropasBtn = makeActionBtn("Tropas", Color3.fromRGB(214, 201, 165), Color3.
 
 -- Dynamically dock the resource bar right next to Roblox's official topbar buttons
 -- and align Tropas cleanly at the far top-right corner across PC, Tablet & Mobile.
+-- Uma ScreenGui invisível ocupa só a faixa livre do topo (fora dos botões do Roblox e do
+-- recorte da câmera do celular): medir por ela evita a barra entrar atrás dos botões
+local topbarFree = Instance.new("Frame")
+do
+	local ok = pcall(function()
+		local probeGui = Instance.new("ScreenGui")
+		probeGui.Name = "KingshotAreaLivre"
+		probeGui.ResetOnSpawn = false
+		probeGui.ScreenInsets = Enum.ScreenInsets.TopbarSafeInsets
+		topbarFree.Size = UDim2.fromScale(1, 1)
+		topbarFree.BackgroundTransparency = 1
+		topbarFree.Parent = probeGui
+		probeGui.Parent = player:WaitForChild("PlayerGui")
+	end)
+	if not ok then
+		logWarn("TopbarSafeInsets indisponível: usando TopbarInset")
+	end
+end
+
 local visitBannerRef = nil
 local function layoutTopHud()
 	local camObj = Workspace.CurrentCamera
@@ -4858,6 +4993,16 @@ local function layoutTopHud()
 		rightSafe = math.max(12, math.floor(vpW - insetRect.Max.X) + 8)
 	end
 
+	-- A faixa livre medida na mesma tela do HUD manda; o cálculo acima fica de reserva
+	if topbarFree.AbsoluteSize.X > 200 then
+		local left = topbarFree.AbsolutePosition.X - gui.AbsolutePosition.X
+		local right = left + topbarFree.AbsoluteSize.X
+		local screenW = gui.AbsoluteSize.X > 0 and gui.AbsoluteSize.X or vpW
+		leftOccupied = math.max(0, left)
+		rightSafe = math.max(12, math.floor(screenW - right) + 8)
+		vpW = screenW
+	end
+
 	local pillH = math.clamp(math.floor(topH - 14), 40, 48)
 	local barX = math.floor(leftOccupied + 8)
 	local barY = math.max(6, math.floor(topH - pillH - 2))
@@ -4881,6 +5026,9 @@ end
 
 layoutTopHud()
 task.defer(layoutTopHud)
+-- Os botões do Roblox mudam (voz, chat, girar o celular): a barra se ajusta junto
+topbarFree:GetPropertyChangedSignal("AbsolutePosition"):Connect(layoutTopHud)
+topbarFree:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutTopHud)
 do
 	local okTopSig, errTopSig = pcall(function()
 		GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(layoutTopHud)

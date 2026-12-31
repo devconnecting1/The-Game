@@ -2,6 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildGatherServerLuau } from './gatherLuau';
 import {
+  armyPower,
+  attackPlan,
+  BOT_RULES,
+  botPower,
   finishGathering,
   GATHER_RULES,
   gatherPlan,
@@ -9,6 +13,7 @@ import {
   marchProgress,
   maxGatherTeams,
   sanitizeGathering,
+  startAttack,
   startGathering,
 } from './gathering';
 import {
@@ -75,4 +80,35 @@ test('Coleta no Roblox: o servidor entra no arquivo com as mesmas regras', () =>
   const xml = buildKingshotRbxlx();
   assert.ok(xml.includes('<string name="Name">KingshotColeta</string>'));
   assert.ok(xml.includes('SetAttribute(&quot;CasteloNivel&quot;'));
+});
+
+test('Ataque: só sai com força suficiente, um por vez, e traz o saque', () => {
+  const bots = places.filter((p) => p.kind === 'bot');
+  const weak = bots.find((p) => p.level === 2)!;
+  const strong = bots.find((p) => p.level === 25)!;
+  assert.ok(botPower(25) > botPower(2) * 10);
+
+  const starter = createInitialKingdomState('starter');
+  assert.equal(armyPower(starter.troops), 320);
+  assert.ok(!startAttack(starter, strong, t0).ok, 'atacou uma base forte demais');
+  assert.ok(!startAttack(starter, roca, t0).ok, 'atacou uma roça');
+
+  const grown = createInitialKingdomState('expanded');
+  const sent = startAttack(grown, weak, t0);
+  assert.ok(sent.ok, sent.message);
+  assert.ok(!startAttack(sent.state, bots.find((p) => p.level === 4)!, t0).ok, 'dois ataques juntos');
+
+  const plan = attackPlan(weak.level, weak.x, weak.z);
+  const back = sent.state.marches![0].returnAt;
+  const done = finishGathering(sent.state, back);
+  assert.equal(done.gold, plan.gold);
+  assert.equal(done.food, plan.food);
+  assert.deepEqual(done.state.troops, grown.troops);
+  assert.ok(!startAttack(done.state, weak, back).ok, 'base ainda se recompondo');
+  assert.ok(startAttack(done.state, weak, back + BOT_RULES.restSeconds * 1000).ok);
+
+  const loaded = deserializeKingdomSave(
+    JSON.parse(JSON.stringify(serializeKingdomSave(sent.state, t0)))
+  );
+  assert.deepEqual(loaded!.state.marches, sent.state.marches);
 });

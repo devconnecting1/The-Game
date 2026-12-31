@@ -35,7 +35,8 @@ test('Mapa do Mundo: grande, igual em toda execução e com o Castelo no centro'
   }
   for (const p of map.places) {
     assert.ok(Math.abs(p.x) <= WORLD_HALF && Math.abs(p.z) <= WORLD_HALF, `${p.id} fora do mapa`);
-    assert.ok(p.level >= 1 && p.level <= 6, `${p.id} com nível ${p.level}`);
+    const max = p.kind === 'bot' ? 25 : 6;
+    assert.ok(p.level >= 1 && p.level <= max, `${p.id} com nível ${p.level}`);
   }
   for (let i = 0; i < map.places.length; i++) {
     for (let j = i + 1; j < map.places.length; j++) {
@@ -86,5 +87,34 @@ test('Mapa do Mundo: cinco versões do reino, cada uma maior, a cada 5 níveis',
   for (let i = 1; i < sizes.length; i++) {
     assert.ok(sizes[i].height > sizes[i - 1].height, `versão ${i + 1} não ficou mais alta`);
     assert.ok(sizes[i].base > sizes[i - 1].base, `versão ${i + 1} não ficou maior`);
+  }
+});
+
+test('Mapa do Mundo: bases Bot com níveis diferentes, mais fortes quanto mais longe', () => {
+  const map = buildWorldMap();
+  const bots = map.places.filter((p) => p.kind === 'bot');
+  assert.equal(bots.length, 10);
+  const byDistance = [...bots].sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z));
+  for (let i = 1; i < byDistance.length; i++) {
+    assert.ok(byDistance[i].level > byDistance[i - 1].level, `${byDistance[i].name} fora de ordem`);
+  }
+  assert.deepEqual([...new Set(bots.map((b) => cityTier(b.level)))].sort(), [1, 2, 3, 4, 5]);
+  assert.ok(bots.every((b) => b.name && Math.max(Math.abs(b.x), Math.abs(b.z)) <= WORLD_CAMERA_LIMIT));
+  // Nenhuma montanha em cima de uma base
+  for (const bot of bots) {
+    for (const m of map.landmarks) {
+      assert.ok(Math.hypot(m.x - bot.x, m.z - bot.z) >= 30, `${m.prefab} em cima de ${bot.name}`);
+    }
+  }
+  assert.ok(map.props.every((p) => p.prefab !== ('laje' as string)), 'sem trilhas de pedra');
+});
+
+test('Mapa do Mundo: o castelo inimigo é vermelho, não azul como o seu', () => {
+  for (const tier of [1, 2, 3, 4, 5] as const) {
+    const own = WORLD_PREFABS[`cidade${tier}`];
+    const enemy = WORLD_PREFABS[`bot${tier}`];
+    assert.equal(enemy.length, own.length);
+    const flags = enemy.filter((p) => p.name.startsWith('Bandeira'));
+    assert.ok(flags.length > 0 && flags.every((p) => p.color[0] > p.color[2]));
   }
 });
