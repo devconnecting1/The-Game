@@ -13,7 +13,8 @@
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "tsx --test src/game/*.test.ts"
+    "test": "tsx --test src/game/*.test.ts",
+    "publish:roblox": "tsx scripts/publish-roblox.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
