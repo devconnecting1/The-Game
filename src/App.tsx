@@ -6,6 +6,7 @@ import {
   ExternalLink,
   Eye,
   Hammer,
+  Map as MapIcon,
   Moon,
   Sun,
   Sunrise,
@@ -35,6 +36,8 @@ import {
   type OnboardingGroundTarget,
   type PreviewPlacementSpec,
 } from './components/BaseplateViewport';
+import { WorldViewport } from './components/WorldViewport';
+import { finishGathering, startGathering, type GatherSpot } from './game/gathering';
 import {
   FoodIcon,
   formatCompactGold,
@@ -145,6 +148,10 @@ export default function App() {
   const [troopsOpen, setTroopsOpen] = useState(false);
   const [clockTime, setClockTime] = useState<number>(INITIAL_CLOCK_TIME);
   const [timeJump, setTimeJump] = useState<{ clockTime: number; version: number } | null>(null);
+  const clockTimeRef = useRef(clockTime);
+  useEffect(() => {
+    clockTimeRef.current = clockTime;
+  }, [clockTime]);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [visitingMode, setVisitingMode] = useState(false);
   const [previewPlacement, setPreviewPlacement] = useState<PreviewPlacementSpec | null>(null);
@@ -216,6 +223,11 @@ export default function App() {
           setNotice({ ok: true, text: fin.messages[fin.messages.length - 1] });
         }
         const inc = applyAutomaticIncome(fin.state, dtSec);
+        const gathered = finishGathering(inc.state, t);
+        if (gathered.messages.length > 0) {
+          setNotice({ ok: true, text: gathered.messages.join(' ') });
+          return gathered.state;
+        }
         if (
           fin.completed.length === 0 &&
           inc.goldEarned === 0 &&
@@ -264,6 +276,33 @@ export default function App() {
   const runCloudTransition = (label: string, onSwap: () => void) => {
     pendingCloudSwapRef.current = onSwap;
     setCloudRun((prev) => ({ id: prev.id + 1, label }));
+  };
+
+  const [worldOpen, setWorldOpen] = useState(false);
+
+  const handleOpenWorld = () => {
+    setSelectedPlotId(null);
+    setPreviewPlacement(null);
+    setTroopsOpen(false);
+    runCloudTransition('Saindo para o Mundo...', () => setWorldOpen(true));
+  };
+
+  const handleGather = (spot: GatherSpot) => {
+    const res = startGathering(kingdom, spot, Date.now());
+    if (res.ok) setKingdom(res.state);
+    setNotice({ ok: res.ok, text: res.message });
+  };
+
+  const handleCloseWorld = () => {
+    runCloudTransition('Voltando para o Castelo...', () => {
+      setWorldOpen(false);
+      setViewZone('base');
+      selectPreset(getZonePreset('base'));
+      // A vila volta no mesmo horário em que o Mundo estava
+      window.setTimeout(() => {
+        setTimeJump((prev) => ({ clockTime: clockTimeRef.current, version: (prev?.version ?? 0) + 1 }));
+      }, 60);
+    });
   };
 
   const handleVisitFromLeaderboard = () => {
@@ -524,28 +563,41 @@ export default function App() {
 
   return (
     <div className="relative w-full h-full overflow-hidden select-none">
-      <BaseplateViewport
-        spec={displaySpec}
-        activePreset={activePreset}
-        presetVersion={presetVersion}
-        activeZone={viewZone}
-        isModalOpen={Boolean(selectedPlotId) || troopsOpen}
-        timeJump={timeJump}
-        constructionBadges={visitingMode ? [] : constructionBadges}
-        onboardingTarget={onboardingTarget}
-        previewPlacement={selectedPlotId && !visitingMode ? previewPlacement : null}
-        cutawayPlot={cutawayPlot}
-        nowMs={nowMs}
-        onClockUpdate={setClockTime}
-        onZoneChange={setViewZone}
-        onPickPlot={(id) => {
-          if (visitingMode) return;
-          setTroopsOpen(false);
-          setSelectedPlotId(id);
-          const def = getPlotDef(id);
-          if (def) selectPreset(getPlotFocusCamera(id, def.x, def.z, def.kind));
-        }}
-      />
+      {worldOpen ? (
+        <WorldViewport
+          initialClockTime={clockTime}
+          cityLevel={displayKeepLv}
+          marches={displayKingdom.marches}
+          restingNodes={displayKingdom.restingNodes}
+          nowMs={nowMs}
+          onGather={handleGather}
+          onClockUpdate={setClockTime}
+          onExit={handleCloseWorld}
+        />
+      ) : (
+        <BaseplateViewport
+          spec={displaySpec}
+          activePreset={activePreset}
+          presetVersion={presetVersion}
+          activeZone={viewZone}
+          isModalOpen={Boolean(selectedPlotId) || troopsOpen}
+          timeJump={timeJump}
+          constructionBadges={visitingMode ? [] : constructionBadges}
+          onboardingTarget={onboardingTarget}
+          previewPlacement={selectedPlotId && !visitingMode ? previewPlacement : null}
+          cutawayPlot={cutawayPlot}
+          nowMs={nowMs}
+          onClockUpdate={setClockTime}
+          onZoneChange={setViewZone}
+          onPickPlot={(id) => {
+            if (visitingMode) return;
+            setTroopsOpen(false);
+            setSelectedPlotId(id);
+            const def = getPlotDef(id);
+            if (def) selectPreset(getPlotFocusCamera(id, def.x, def.z, def.kind));
+          }}
+        />
+      )}
 
       {/* Kingshot dark-umber top HUD bar matching reference screenshot 1:1 */}
       <header className="fixed top-2 left-3 right-3 z-40 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
@@ -642,7 +694,7 @@ export default function App() {
         )}
 
         {/* Top-right action button: Tropas (hidden during read-only visits) */}
-        {!visitingMode && (
+        {!visitingMode && !worldOpen && (
           <div className="pointer-events-auto flex items-center gap-2">
             <button
               type="button"
@@ -660,7 +712,7 @@ export default function App() {
       </header>
 
       {/* Active construction/maintenance queue strip */}
-      {!visitingMode && activeBuilds.length > 0 && (
+      {!visitingMode && !worldOpen && activeBuilds.length > 0 && (
         <aside
           data-testid="active-builds-strip"
           className="fixed top-[66px] left-3 z-10 flex flex-col gap-1.5 pointer-events-auto max-w-[272px]"
@@ -712,7 +764,7 @@ export default function App() {
       )}
 
       {/* Mandatory Base resource onboarding guide strip (parchment + olive + gold accent) */}
-      {!visitingMode && !previewExpanded && !selectedPlotId && !troopsOpen && onboarding.active && onboardingFocusDef && (
+      {!visitingMode && !worldOpen && !previewExpanded && !selectedPlotId && !troopsOpen && onboarding.active && onboardingFocusDef && (
         <div
           data-testid="onboarding-hud-banner"
           className={`fixed left-1/2 -translate-x-1/2 z-20 flex items-center gap-2.5 px-3.5 py-2 rounded-[9px] bg-[#f2ede0]/96 border-[2px] border-[#3d3428] text-[#3a3124] shadow-[0_6px_18px_rgba(18,13,8,0.35)] max-w-[92vw] ${
@@ -754,7 +806,7 @@ export default function App() {
       )}
 
       {/* Offline / AFK 12h progress return banner */}
-      {!visitingMode && afkBanner && (
+      {!visitingMode && !worldOpen && afkBanner && (
         <div
           data-testid="afk-summary-banner"
           className="fixed top-[64px] left-1/2 -translate-x-1/2 z-20 flex items-center gap-3 px-3.5 py-2 rounded-[9px] bg-[#f2ede0]/96 border-[2px] border-[#3d3428] text-[#3a3124] shadow-xl max-w-[92vw]"
@@ -785,7 +837,19 @@ export default function App() {
       )}
 
       {/* Warm parchment & umber bottom-left preview & Roblox publish utilities */}
-      <footer className="fixed bottom-3 left-3 z-10 flex flex-wrap items-center gap-1.5">
+      {!visitingMode && !worldOpen && !selectedPlotId && !troopsOpen && (
+        <button
+          type="button"
+          data-testid="world-open-btn"
+          onClick={handleOpenWorld}
+          className="fixed bottom-3 right-3 z-20 flex items-center gap-1.5 h-[52px] px-4 rounded-[9px] bg-[#d6c9a5] hover:bg-[#e5d9b8] border-[2px] border-[#3d3428] text-[#2c2318] text-[14px] font-black cursor-pointer shadow-[0_4px_12px_rgba(18,13,8,0.35)] transition-colors"
+        >
+          <MapIcon className="w-5 h-5" />
+          Mundo
+        </button>
+      )}
+
+      <footer className={`fixed bottom-3 left-3 z-10 flex-wrap items-center gap-1.5 max-w-[calc(100vw-140px)] ${worldOpen ? 'hidden' : 'flex'}`}>
         <div className="flex items-center p-0.5 rounded-[7px] bg-[#f2ede0]/95 border-[1.8px] border-[#3d3428] text-[11px] font-extrabold shadow-md">
           <button
             type="button"
