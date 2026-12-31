@@ -23,7 +23,7 @@ export const FARM_FIELDS: FarmFieldDef[] = [
   { x: -74, z: 88, w: 26, d: 18, crop: 'carrot' },
   { x: -112, z: 62, w: 24, d: 18, crop: 'wheat' },
   { x: 92, z: 82, w: 28, d: 18, crop: 'wheat' },
-  { x: 140, z: 114, w: 20, d: 24, crop: 'cabbage' },
+  { x: 140, z: 108, w: 20, d: 24, crop: 'cabbage' },
 ];
 
 export const HAY_SPOTS: Array<[number, number]> = [
