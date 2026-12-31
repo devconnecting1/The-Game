@@ -15,15 +15,19 @@ import { advanceClockTime, getDayNightLighting } from '../game/dayNightCycle';
 import { debugWarn } from '../game/debugLog';
 import type { RGB, ScenePartSpec } from '../game/sceneTypes';
 import {
+  CITY_LABEL_HEIGHT,
+  cityTier,
   getRegion,
   getWorldCoords,
   getWorldMap,
   PLACE_INFO,
   PLACE_LABEL_HEIGHT,
-  PLACE_SCALE,
+  placeInstance,
   placePrefab,
   REGION_NAMES,
   WORLD_CAMERA_LIMIT,
+  WORLD_MIST_FULL,
+  WORLD_MIST_START,
   type WorldPart,
   type WorldPlace,
 } from '../game/worldMapSpec';
@@ -67,6 +71,38 @@ function createCornerGeometry(): THREE.BufferGeometry {
   return geo;
 }
 
+/**
+ * Neblina da borda direto no material: o que passa do limite some na cor da névoa,
+ * a mesma do fundo, então não existe "fora do mapa" para ver.
+ */
+function addEdgeMist(material: THREE.Material, mistColor: { value: THREE.Vector3 }): void {
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.mistColor = mistColor;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 vMist;')
+      .replace(
+        '#include <project_vertex>',
+        `#include <project_vertex>
+        vec4 mistPos = vec4(transformed, 1.0);
+        #ifdef USE_INSTANCING
+          mistPos = instanceMatrix * mistPos;
+        #endif
+        vMist = (modelMatrix * mistPos).xz;`
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform vec3 mistColor;\nvarying vec2 vMist;')
+      .replace(
+        '#include <fog_fragment>',
+        `#include <fog_fragment>
+        float mistEdge = max(abs(vMist.x), abs(vMist.y))
+          + sin(vMist.x * 0.031 + vMist.y * 0.012) * 18.0
+          + sin(vMist.y * 0.023 - vMist.x * 0.017) * 14.0;
+        float mist = smoothstep(${WORLD_MIST_START.toFixed(1)}, ${WORLD_MIST_FULL.toFixed(1)}, mistEdge);
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, mistColor, mist);`
+      );
+  };
+}
+
 export const WorldViewport: React.FC<WorldViewportProps> = ({
   initialClockTime,
   cityLevel,
@@ -77,6 +113,9 @@ export const WorldViewport: React.FC<WorldViewportProps> = ({
   const labelsRef = useRef<Record<string, HTMLButtonElement | null>>({});
   const clockRef = useRef(initialClockTime);
   const onClockUpdateRef = useRef(onClockUpdate);
+  const tier = cityTier(cityLevel);
+  const tierRef = useRef(tier);
+  const buildCityRef = useRef<((nextTier: number) => void) | null>(null);
   const centerCityRef = useRef<(() => void) | null>(null);
   const [selected, setSelected] = useState<WorldPlace | null>(null);
   const [view, setView] = useState({ x: 200, y: 200, region: REGION_NAMES.campo });
@@ -85,6 +124,11 @@ export const WorldViewport: React.FC<WorldViewportProps> = ({
   useEffect(() => {
     onClockUpdateRef.current = onClockUpdate;
   }, [onClockUpdate]);
+
+  useEffect(() => {
+    tierRef.current = tier;
+    buildCityRef.current?.(tier);
+  }, [tier]);
 
   useEffect(() => {
     const host = mountRef.current;
@@ -181,54 +225,74 @@ export const WorldViewport: React.FC<WorldViewportProps> = ({
     });
     const inkMat = new THREE.MeshBasicMaterial({ color: INK_COLOR, side: THREE.BackSide });
     const materials = { comum: toonMat, janela: windowMat, fogo: fireMat };
+    const mistColor = { value: new THREE.Vector3(1, 1, 1) };
+    [toonMat, windowMat, fireMat, inkMat].forEach((m) => addEdgeMist(m, mistColor));
 
     const allParts: WorldPart[] = [
       ...map.ground,
       ...map.landmarks.flatMap(placePrefab),
       ...map.props.flatMap(placePrefab),
-      ...map.places.flatMap((p) =>
-        placePrefab({ prefab: p.kind, x: p.x, z: p.z, yaw: p.yaw, scale: PLACE_SCALE[p.kind] })
-      ),
+      // O seu reino (lugar 0) fica à parte: muda quando o nível do Castelo sobe
+      ...map.places.slice(1).flatMap((p) => placePrefab(placeInstance(p, 1))),
     ];
-    const buckets = new Map<string, ScenePartSpec[]>();
-    for (const part of allParts) {
-      const flat = part.name.startsWith('ValleyFloor');
-      // O chão fica fora da grade: é grande e sempre aparece
-      const cell = flat
-        ? 'chao'
-        : `${Math.floor(part.position[0] / RENDER_CELL)},${Math.floor(part.position[2] / RENDER_CELL)}`;
-      const shape = part.corner
-        ? 'corner'
-        : part.shape === 'cylinder' && part.size[0] > 14
-          ? 'disc'
-          : (part.shape ?? 'box');
-      const key = `${cell}|${shape}|${glowKind(part)}`;
-      let list = buckets.get(key);
-      if (!list) {
-        list = [];
-        buckets.set(key, list);
+    const buildMeshes = (parts: WorldPart[]): THREE.InstancedMesh[] => {
+      const buckets = new Map<string, ScenePartSpec[]>();
+      for (const part of parts) {
+        const flat = part.name.startsWith('ValleyFloor');
+        // O chão fica fora da grade: é grande e sempre aparece
+        const cell = flat
+          ? 'chao'
+          : `${Math.floor(part.position[0] / RENDER_CELL)},${Math.floor(part.position[2] / RENDER_CELL)}`;
+        const shape = part.corner
+          ? 'corner'
+          : part.shape === 'cylinder' && part.size[0] > 14
+            ? 'disc'
+            : (part.shape ?? 'box');
+        const key = `${cell}|${shape}|${glowKind(part)}`;
+        let list = buckets.get(key);
+        if (!list) {
+          list = [];
+          buckets.set(key, list);
+        }
+        list.push(part);
       }
-      list.push(part);
-    }
-    const meshes: THREE.InstancedMesh[] = [];
-    for (const [key, parts] of buckets) {
-      const [cell, shape, glow] = key.split('|') as [string, keyof typeof shapes, keyof typeof materials];
-      const isGround = cell === 'chao';
-      const body = buildInstancedBucket(shapes[shape], materials[glow], parts, !isGround, true);
-      meshes.push(body);
-      if (!isGround) {
-        const outlined = parts.filter(
-          (p) => p.size[1] > 0.9 && Math.max(...p.size) >= 1.1 && !p.name.startsWith('Capim') && !p.name.startsWith('MtnPe')
-        );
-        if (outlined.length > 0) meshes.push(buildInkOutline(shapes[shape], inkMat, outlined));
+      const built: THREE.InstancedMesh[] = [];
+      for (const [key, list] of buckets) {
+        const [cell, shape, glow] = key.split('|') as [string, keyof typeof shapes, keyof typeof materials];
+        const isGround = cell === 'chao';
+        built.push(buildInstancedBucket(shapes[shape], materials[glow], list, !isGround, true));
+        if (!isGround) {
+          const outlined = list.filter(
+            (p) =>
+              p.size[1] > 0.9 &&
+              Math.max(...p.size) >= 1.1 &&
+              !p.name.startsWith('Capim') &&
+              !p.name.startsWith('MtnPe')
+          );
+          if (outlined.length > 0) built.push(buildInkOutline(shapes[shape], inkMat, outlined));
+        }
       }
-    }
-    scene.add(...meshes);
+      scene.add(...built);
+      return built;
+    };
+    const meshes = buildMeshes(allParts);
+    let cityMeshes: THREE.InstancedMesh[] = [];
+    buildCityRef.current = (nextTier: number) => {
+      scene.remove(...cityMeshes);
+      cityMeshes.forEach((m) => m.dispose());
+      // Qualquer nível da faixa serve para escolher o modelo
+      cityMeshes = buildMeshes(placePrefab(placeInstance(map.places[0], (nextTier - 1) * 5 || 1)));
+    };
+    buildCityRef.current(tierRef.current);
 
     let lastClockReport = 0;
     const applyLighting = () => {
       const st = getDayNightLighting(clockRef.current);
-      (scene.background as THREE.Color).copy(srgb(st.skyHorizon));
+      // A névoa é o horizonte clareado de dia e escuro de noite; o fundo usa a mesma cor
+      const lift = 0.35 * (1 - st.nightGlowFactor);
+      const [mr, mg, mb] = st.skyHorizon.map((c) => c + (1 - c) * lift);
+      mistColor.value.set(mr, mg, mb);
+      (scene.background as THREE.Color).setRGB(mr, mg, mb, THREE.SRGBColorSpace);
       fog.color.copy(srgb(st.fogColor));
       // A câmera do mundo fica mais longe que a da vila: menos névoa
       fog.density = st.fogDensity * 0.45;
@@ -250,7 +314,9 @@ export const WorldViewport: React.FC<WorldViewportProps> = ({
       for (const place of map.places) {
         const el = labelsRef.current[place.id];
         if (!el) continue;
-        projected.set(place.x, PLACE_LABEL_HEIGHT[place.kind], place.z).project(camera);
+        const height =
+          place.kind === 'cidade' ? CITY_LABEL_HEIGHT[tierRef.current - 1] : PLACE_LABEL_HEIGHT[place.kind];
+        projected.set(place.x, height, place.z).project(camera);
         const visible =
           projected.z < 1 && Math.abs(projected.x) < 1.05 && Math.abs(projected.y) < 1.05;
         el.style.display = visible ? 'flex' : 'none';
@@ -395,8 +461,9 @@ export const WorldViewport: React.FC<WorldViewportProps> = ({
       renderer.domElement.removeEventListener('pointercancel', onPointerCancel);
       renderer.domElement.removeEventListener('webglcontextlost', onLost);
       centerCityRef.current = null;
+      buildCityRef.current = null;
       controls.dispose();
-      meshes.forEach((m) => m.dispose());
+      [...meshes, ...cityMeshes].forEach((m) => m.dispose());
       Object.values(shapes).forEach((g) => g.dispose());
       [toonMat, windowMat, fireMat, inkMat, ramp].forEach((d) => d.dispose());
       renderer.dispose();

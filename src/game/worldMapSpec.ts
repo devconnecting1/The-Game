@@ -4,6 +4,7 @@
  * O mapa é uma lista de modelos prontos (WORLD_PREFABS) e de onde cada um fica.
  * Tudo sai de sorteios determinísticos (hash2), então todo jogador vê o mesmo mundo.
  */
+import { getVisualTier } from './kingdomState';
 import { hash2, hex, KPAL, PartBuilder, type RGB, type ScenePartSpec } from './sceneTypes';
 
 /** Área que dá para explorar: de -WORLD_HALF a +WORLD_HALF em X e Z (studs). */
@@ -12,6 +13,12 @@ export const WORLD_HALF = 800;
 export const WORLD_GROUND_HALF = 1024;
 /** Até onde o centro da câmera pode ir. */
 export const WORLD_CAMERA_LIMIT = 640;
+/**
+ * Neblina da borda (distância do centro em X ou Z): começa em START, cobre tudo em FULL.
+ * Ela fecha o horizonte: o jogador nunca vê onde o chão acaba nem o vazio em volta.
+ */
+export const WORLD_MIST_START = 700;
+export const WORLD_MIST_FULL = 870;
 /** Lado do bloco que o Roblox carrega e descarrega conforme a câmera anda. */
 export const WORLD_CHUNK = 128;
 /** Studs por unidade de coordenada mostrada na tela (o Castelo fica em X:200 Y:200). */
@@ -31,7 +38,11 @@ export type PrefabKey =
   | 'montanha'
   | 'morro'
   | 'laje'
-  | 'cidade'
+  | 'cidade1'
+  | 'cidade2'
+  | 'cidade3'
+  | 'cidade4'
+  | 'cidade5'
   | 'ruina'
   | 'roca'
   | 'garimpo'
@@ -223,6 +234,64 @@ function pyramid(
   }
 }
 
+/** Telhado de duas águas (duas rampas), com a água da frente mais clara. */
+function gable(
+  b: PartBuilder,
+  x: number,
+  baseY: number,
+  z: number,
+  width: number,
+  depth: number,
+  height: number,
+  front: RGB,
+  back: RGB
+): void {
+  wedge(b, 'Telhado', x, baseY, z + depth / 4, width, height, depth / 2, front, Math.PI);
+  wedge(b, 'Telhado', x, baseY, z - depth / 4, width, height, depth / 2, back);
+}
+
+/** Janelas na face da frente (acendem de noite). */
+function windowRow(b: PartBuilder, xs: number[], baseY: number, z: number): void {
+  for (const x of xs) block(b, 'Janela', x, baseY, z, 1.5, 2.2, 0.3, KPAL.windowDark);
+}
+
+function flag(b: PartBuilder, x: number, baseY: number, z: number, height: number, color: RGB): void {
+  round(b, 'Mastro', x, baseY, z, 0.5, height, KPAL.oakDark);
+  block(b, 'Bandeira', x + 2.2, baseY + height - 2.8, z, 4, 2.6, 0.35, color);
+}
+
+function banner(b: PartBuilder, x: number, top: number, z: number): void {
+  block(b, 'Estandarte', x, top - 4.4, z, 2.2, 4.4, 0.25, KPAL.royalBlue);
+  block(b, 'Estandarte', x, top, z, 2.7, 0.45, 0.4, KPAL.gold);
+}
+
+function crown(b: PartBuilder, x: number, baseY: number, z: number, width: number): void {
+  block(b, 'Coroa', x, baseY, z, width, 0.9, 0.5, KPAL.gold);
+  for (const side of [-0.4, 0, 0.4]) {
+    block(b, 'Coroa', x + side * width, baseY + 0.9, z, width * 0.18, side ? 1.1 : 1.6, 0.5, KPAL.goldBright);
+  }
+}
+
+/** Ameias em volta do topo de um corpo de pedra. */
+function merlons(
+  b: PartBuilder,
+  x: number,
+  baseY: number,
+  z: number,
+  width: number,
+  depth: number,
+  color: RGB
+): void {
+  for (const k of [-0.5, -0.17, 0.17, 0.5]) {
+    for (const side of [-1, 1]) {
+      block(b, 'Ameia', x + k * (width - 1.4), baseY, z + (side * (depth - 0.8)) / 2, 1.4, 1.2, 0.8, color);
+    }
+  }
+  for (const side of [-1, 1]) {
+    block(b, 'Ameia', x + (side * (width - 0.8)) / 2, baseY, z, 0.8, 1.2, 1.6, color);
+  }
+}
+
 /** Bicho de quatro patas, olhando para +Z. */
 function legs(
   b: PartBuilder,
@@ -329,30 +398,140 @@ const PREFAB_BUILDERS: Record<PrefabKey, (b: PartBuilder) => void> = {
     block(b, 'Laje', 0, -0.05, 0, 3.6, 0.35, 2.6, hex('#cfc7b4'));
     block(b, 'Laje', 3.2, -0.05, 1.8, 1.8, 0.3, 1.8, hex('#bdb5a3'), 0.5);
   },
-  cidade(b) {
-    const roof = KPAL.citadelRoofMid;
-    round(b, 'Muro', 0, -0.2, 0, 30, 0.8, KPAL.apronStone);
-    round(b, 'Muro', 0, 0.6, 0, 25, 2.6, KPAL.stoneMid);
-    block(b, 'Torre', 0, 3.2, 0, 13, 11, 11, KPAL.plaster);
-    block(b, 'Torre', 0, 14.2, 0, 14.4, 1, 12.4, KPAL.oakDark);
-    wedge(b, 'Telhado', 0, 15.2, 3.1, 14.4, 6, 6.2, roof, Math.PI);
-    wedge(b, 'Telhado', 0, 15.2, -3.1, 14.4, 6, 6.2, KPAL.citadelRoofDark);
-    for (const [tx, tz] of [
-      [-9, -7.5],
-      [9, -7.5],
-      [-9, 7.5],
-      [9, 7.5],
-    ]) {
-      round(b, 'Torre', tx, 2, tz, 5.6, 12, KPAL.stoneLight);
-      round(b, 'Telhado', tx, 14, tz, 7, 1.6, roof);
-      round(b, 'Telhado', tx, 15.6, tz, 4.8, 1.8, roof);
-      round(b, 'Telhado', tx, 17.4, tz, 2.4, 2, KPAL.citadelRoofLight);
+  // O seu reino: cinco versões, uma a cada 5 níveis, sem torres nos cantos.
+  // Mesma família do Castelo da vila: palha e madeira, telha, depois pedra, azul e ouro.
+  cidade1(b) {
+    round(b, 'Patio', 0, -0.2, 0, 20, 0.6, KPAL.pathBase);
+    block(b, 'Casa', 0, 0.4, -0.5, 11, 5.6, 8, KPAL.oakMid);
+    for (const sx of [-5.4, 5.4]) block(b, 'Esteio', sx, 0.4, 3.6, 0.9, 5.8, 0.9, KPAL.oakDark);
+    gable(b, 0, 6, -0.5, 13, 10.4, 5.4, KPAL.thatchBright, KPAL.thatchDark);
+    block(b, 'Cumeeira', 0, 11, -0.5, 13.4, 0.6, 0.8, KPAL.thatchShade);
+    block(b, 'Porta', 0, 0.4, 3.6, 2.6, 3.8, 0.3, KPAL.oakDark);
+    windowRow(b, [-3.4, 3.4], 2.4, 3.55);
+    block(b, 'Chamine', 3.6, 6, -2.4, 1.6, 5.4, 1.6, KPAL.stoneDark);
+    flag(b, -9, 0.4, 0.5, 10, KPAL.royalBlueLight);
+    block(b, 'Lenha', 7.2, 0.4, 1.4, 1.6, 1.4, 3.6, KPAL.trunkMid);
+  },
+  cidade2(b) {
+    round(b, 'Patio', 0, -0.2, 0, 25, 0.6, KPAL.apronStone);
+    block(b, 'Base', -1.5, 0.4, -0.5, 14, 4.4, 10, KPAL.stoneLight);
+    block(b, 'Andar', -1.5, 4.8, -0.5, 13.4, 5, 9.4, KPAL.plasterShade);
+    block(b, 'Friso', -1.5, 4.6, -0.5, 14.4, 0.6, 10.4, KPAL.oakDark);
+    gable(b, -1.5, 9.8, -0.5, 15.6, 12, 6.2, KPAL.shingleLight, KPAL.shingleDark);
+    block(b, 'Cumeeira', -1.5, 15.6, -0.5, 16, 0.7, 0.9, KPAL.oakDark);
+    block(b, 'Anexo', 7.8, 0.4, -1.2, 5.6, 5, 7, KPAL.plasterShade);
+    gable(b, 7.8, 5.4, -1.2, 6.8, 8.4, 3.6, KPAL.shingleLight, KPAL.shingleDark);
+    block(b, 'Porta', -1.5, 0.4, 4.6, 3, 4, 0.3, KPAL.oakDark);
+    block(b, 'Toldo', -1.5, 4.4, 5.6, 4.6, 0.5, 2, KPAL.shingleDark);
+    for (const sx of [-3.5, 0.5]) block(b, 'Esteio', sx, 0.4, 6.3, 0.5, 4, 0.5, KPAL.oakDark);
+    windowRow(b, [-5.6, 2.6], 1.8, 4.55);
+    windowRow(b, [-5.4, -1.5, 2.4], 6.4, 4.25);
+    windowRow(b, [7.8], 2.2, 2.35);
+    block(b, 'Chamine', 2.6, 9.8, -3.4, 1.8, 6, 1.8, KPAL.stoneDark);
+    flag(b, -11, 0.4, 1.5, 13, KPAL.royalBlueLight);
+  },
+  cidade3(b) {
+    round(b, 'Patio', 0, -0.2, 0, 31, 0.8, KPAL.apronStone);
+    block(b, 'Base', 0, 0.6, -1, 25, 1.8, 15, KPAL.stoneDark);
+    block(b, 'Corpo', 0, 2.4, -1.5, 13, 10, 11, KPAL.stoneLight);
+    merlons(b, 0, 12.4, -1.5, 13, 11, KPAL.stoneLight);
+    block(b, 'Andar', 0, 12.4, -1.8, 9.4, 4.6, 7.6, KPAL.plaster);
+    gable(b, 0, 17, -1.8, 11.4, 10, 6.4, KPAL.citadelRoofLight, KPAL.citadelRoofMid);
+    block(b, 'Cumeeira', 0, 23, -1.8, 11.8, 0.7, 0.9, KPAL.gold);
+    for (const sx of [-9, 9]) {
+      block(b, 'Ala', sx, 2.4, -1.5, 6, 6.4, 9, KPAL.stoneLight);
+      block(b, 'Friso', sx, 8.8, -1.5, 6.6, 0.6, 9.6, KPAL.stoneDark);
+      gable(b, sx, 9.4, -1.5, 6.6, 10.4, 4.4, KPAL.citadelRoofLight, KPAL.citadelRoofMid);
+      windowRow(b, [sx], 4.6, 3.05);
     }
-    block(b, 'Portao', 0, 3.2, 5.6, 4.4, 6, 0.6, KPAL.oakDark);
-    block(b, 'Janela', -3.8, 9, 5.55, 1.8, 2.6, 0.3, KPAL.windowDark);
-    block(b, 'Janela', 3.8, 9, 5.55, 1.8, 2.6, 0.3, KPAL.windowDark);
-    round(b, 'Mastro', 0, 20.6, 0, 0.6, 9, KPAL.oakDark);
-    block(b, 'Bandeira', 3, 26.4, 0, 5.6, 3, 0.4, KPAL.royalBlueLight);
+    block(b, 'Escada', 0, 0.6, 7.4, 5.6, 1, 2.4, KPAL.stoneLight);
+    block(b, 'Porta', 0, 2.4, 4.1, 4, 5.4, 0.4, KPAL.oakDark);
+    block(b, 'Arco', 0, 7.8, 4.2, 5.2, 0.8, 0.6, KPAL.stoneDeep);
+    crown(b, 0, 9.2, 4.3, 3.4);
+    windowRow(b, [-4.4, 4.4], 6.4, 4.05);
+    windowRow(b, [-2.4, 2.4], 13.6, 2.05);
+    flag(b, 0, 23, -1.8, 8, KPAL.royalBlueLight);
+  },
+  cidade4(b) {
+    round(b, 'Patio', 0, -0.2, 0, 36, 0.9, KPAL.stoneMid);
+    round(b, 'Patio', 0, 0.7, -0.5, 32, 0.9, KPAL.apronStone);
+    block(b, 'Base', 0, 1.6, -1.5, 28, 2.2, 16, KPAL.stoneDeep);
+    block(b, 'Corpo', 0, 3.8, -2, 15, 11.6, 12, KPAL.stoneLight);
+    block(b, 'Friso', 0, 15.4, -2, 16.2, 0.8, 13.2, KPAL.gold);
+    block(b, 'Andar', 0, 16.2, -2.2, 12, 5.6, 9.6, KPAL.plaster);
+    gable(b, 0, 21.8, -2.2, 14.4, 12, 6.8, KPAL.citadelRoofLight, KPAL.citadelRoofMid);
+    // Lanterna central com telhado de quatro águas
+    block(b, 'Lanterna', 0, 25.4, -2.2, 5, 6, 5, KPAL.plaster);
+    windowRow(b, [0], 28.6, 0.35);
+    block(b, 'Friso', 0, 31.4, -2.2, 6, 0.6, 6, KPAL.gold);
+    pyramid(b, 'Telhado', 0, 32, -2.2, 3.6, 6, KPAL.citadelRoofMid, 0);
+    for (const sx of [-10.6, 10.6]) {
+      block(b, 'Ala', sx, 3.8, -2, 7, 8.4, 10.4, KPAL.stoneLight);
+      block(b, 'Friso', sx, 12.2, -2, 7.8, 0.7, 11.2, KPAL.stoneDark);
+      gable(b, sx, 12.9, -2, 7.8, 12, 5.6, KPAL.citadelRoofLight, KPAL.citadelRoofMid);
+      ball(b, 'Remate', sx, 19, -2, 1.2, KPAL.goldBright);
+      windowRow(b, [sx], 6.6, 3.25);
+      banner(b, sx, 10.6, 3.3);
+    }
+    for (const [y, z] of [
+      [0.7, 14.6],
+      [1.6, 12.4],
+      [2.6, 10.2],
+    ]) {
+      block(b, 'Escada', 0, y, z - 3, 7, 1.1, 2.4, KPAL.stoneLight);
+    }
+    block(b, 'Porta', 0, 3.8, 4.1, 4.8, 6.4, 0.4, KPAL.oakDark);
+    block(b, 'Arco', 0, 10.2, 4.2, 6.2, 0.9, 0.6, KPAL.gold);
+    crown(b, 0, 11.6, 4.3, 4);
+    windowRow(b, [-5.2, 5.2], 8, 4.05);
+    windowRow(b, [-3.4, 3.4], 17.8, 2.65);
+    flag(b, 0, 38, -2.2, 6, KPAL.royalBlueLight);
+  },
+  cidade5(b) {
+    const white = hex('#e9e2d2');
+    round(b, 'Patio', 0, -0.2, 0, 42, 1, KPAL.stoneDark);
+    round(b, 'Patio', 0, 0.8, -0.5, 37, 1.1, KPAL.stoneLight);
+    round(b, 'Patio', 0, 1.9, -1, 33, 0.5, KPAL.apronStone);
+    block(b, 'Base', 0, 2.4, -2.5, 31, 2.4, 17, KPAL.stoneDeep);
+    block(b, 'Friso', 0, 4.8, -2.5, 31.6, 0.5, 17.6, KPAL.gold);
+    block(b, 'Corpo', 0, 5.3, -3.5, 17, 12.6, 13, white);
+    block(b, 'Friso', 0, 17.9, -3.5, 18.4, 0.9, 14.4, KPAL.gold);
+    merlons(b, 0, 18.8, -3.5, 17.6, 13.6, white);
+    block(b, 'Andar', 0, 18.8, -3.8, 13, 7, 10, white);
+    gable(b, 0, 25.8, -3.8, 15.6, 12.6, 7.4, KPAL.citadelRoofMid, KPAL.citadelRoofDark);
+    // Grande agulha central: dois corpos e telhado alto
+    block(b, 'Lanterna', 0, 29.4, -3.8, 7, 8, 7, white);
+    block(b, 'Friso', 0, 37.4, -3.8, 8.2, 0.8, 8.2, KPAL.gold);
+    windowRow(b, [-1.6, 1.6], 33.6, -0.25);
+    pyramid(b, 'Telhado', 0, 38.2, -3.8, 4.8, 9, KPAL.citadelRoofMid, 0);
+    ball(b, 'Remate', 0, 47.6, -3.8, 1.8, KPAL.goldBright);
+    for (const sx of [-12, 12]) {
+      block(b, 'Ala', sx, 5.3, -3.5, 7.6, 10, 11.4, white);
+      block(b, 'Friso', sx, 15.3, -3.5, 8.6, 0.8, 12.4, KPAL.gold);
+      gable(b, sx, 16.1, -3.5, 8.6, 13.4, 6.4, KPAL.citadelRoofMid, KPAL.citadelRoofDark);
+      flag(b, sx, 22.5, -3.5, 7, KPAL.royalBlueLight);
+      windowRow(b, [sx - 1.8, sx + 1.8], 9, 2.25);
+      banner(b, sx, 13.8, 2.3);
+      // Braseiros na entrada: acesos de noite
+      round(b, 'Braseiro', sx * 0.6, 2.4, 11.5, 1.4, 3, KPAL.iron);
+      ball(b, 'Fogo', sx * 0.6, 6, 11.5, 1.8, KPAL.lavaOrange);
+      ball(b, 'Fogo', sx * 0.6, 7, 11.5, 0.9, KPAL.flameCore);
+    }
+    for (const [y, z] of [
+      [0.8, 16.4],
+      [1.9, 14],
+      [3, 11.6],
+      [4.1, 9.2],
+    ]) {
+      block(b, 'Escada', 0, y, z - 1.5, 8.4, 1.2, 2.6, white);
+    }
+    block(b, 'Portico', 0, 5.3, 4.2, 9, 8.6, 2.2, KPAL.stoneLight);
+    block(b, 'Porta', 0, 5.3, 5.45, 5, 6.6, 0.4, KPAL.oakDark);
+    block(b, 'Arco', 0, 11.9, 5.5, 6.4, 0.9, 0.5, KPAL.gold);
+    gable(b, 0, 13.9, 4.2, 10.4, 3.6, 3, KPAL.citadelRoofMid, KPAL.citadelRoofDark);
+    crown(b, 0, 19.6, 3.4, 4.6);
+    windowRow(b, [-6.2, 6.2], 10, 3.05);
+    windowRow(b, [-3.8, 0, 3.8], 21, 1.25);
   },
   ruina(b) {
     block(b, 'Ruina', -4, 0, -3, 7, 5.4, 2, KPAL.stoneMid);
@@ -517,7 +696,7 @@ export const PLACE_SCALE: Record<PlaceKind, number> = {
 
 /** Altura da placa de nível acima do chão. */
 export const PLACE_LABEL_HEIGHT: Record<PlaceKind, number> = {
-  cidade: 33,
+  cidade: 33, // o seu reino usa CITY_LABEL_HEIGHT, que cresce com o nível
   ruina: 11,
   roca: 11,
   garimpo: 13,
@@ -527,6 +706,25 @@ export const PLACE_LABEL_HEIGHT: Record<PlaceKind, number> = {
   loboGuara: 15,
   onca: 12,
 };
+
+/** Altura da placa do seu reino em cada uma das cinco versões. */
+export const CITY_LABEL_HEIGHT = [17, 22, 33, 46, 55];
+
+/** Versão do reino no mapa: 1 (nível 1–4) a 5 (nível 20–25). */
+export function cityTier(level: number): 1 | 2 | 3 | 4 | 5 {
+  return Math.max(1, getVisualTier(level)) as 1 | 2 | 3 | 4 | 5;
+}
+
+/** Modelo, posição e tamanho de um lugar; o seu reino depende do nível do Castelo. */
+export function placeInstance(place: WorldPlace, cityLevel: number): PropInstance {
+  return {
+    prefab: place.kind === 'cidade' ? `cidade${cityTier(cityLevel)}` : place.kind,
+    x: place.x,
+    z: place.z,
+    yaw: place.yaw,
+    scale: PLACE_SCALE[place.kind],
+  };
+}
 
 /** Modelo já posicionado, girado e escalado (usado na web). */
 export function placePrefab(instance: PropInstance): WorldPart[] {
@@ -614,15 +812,17 @@ function buildGround(): ScenePartSpec[] {
   const n = Math.floor((WORLD_GROUND_HALF - 110) / step);
   for (let i = -n; i <= n; i++) {
     for (let j = -n; j <= n; j++) {
-      const x = i * step + (hash2(i, j, 11) - 0.5) * 70;
-      const z = j * step + (hash2(i, j, 12) - 0.5) * 70;
+      // Fora dos campos as manchas cobrem tudo: pouco desvio, para não sobrar losango do chão claro
+      const jitter = getRegion(i * step, j * step) === 'campo' ? 70 : 30;
+      const x = i * step + (hash2(i, j, 11) - 0.5) * jitter;
+      const z = j * step + (hash2(i, j, 12) - 0.5) * jitter;
       const region = getRegion(x, z);
       const tones = GROUND_TONES[region];
       const inMeadow = region === 'campo';
       if (inMeadow && hash2(i, j, 13) < 0.2) continue;
-      const d = inMeadow ? 46 + hash2(i, j, 14) * 60 : 132 + hash2(i, j, 14) * 58;
-      // Alturas diferentes para as manchas não piscarem onde se cruzam
-      const top = 0.03 + Math.floor(hash2(i, j, 15) * 8) * 0.012;
+      const d = inMeadow ? 46 + hash2(i, j, 14) * 60 : 164 + hash2(i, j, 14) * 40;
+      // Nove alturas em grade 3×3: duas manchas que se cruzam nunca ficam no mesmo nível (não piscam)
+      const top = 0.03 + (((i + n) % 3) * 3 + ((j + n) % 3)) * 0.01;
       b.box(
         'ValleyFloorMancha',
         x,

@@ -26,6 +26,9 @@ nome, nível e coordenadas. **Castelo** volta para a vila e **Meu reino** centra
   `src/game/worldLuau.ts` (scripts `KingshotMundo` e `KingshotMundoDados`).
 - **Desempenho:** no Roblox as peças são criadas só no aparelho do jogador, em blocos de
   128 studs perto da câmera; na web o mapa é desenhado em grupos instanciados.
+- **Seu reino:** cinco versões, uma a cada 5 níveis do Castelo (casa de palha, casarão,
+  fortaleza, cidadela e palácio), sem torres nos cantos.
+- **Borda:** neblina fecha o mapa e a câmera tem limite, então não dá para ver o vazio em volta.
 - **Dia e noite:** o mesmo ciclo da vila; de noite as janelas do seu reino acendem.
 - **Ainda não faz:** coletar recursos, atacar criaturas e ver outros jogadores.
 

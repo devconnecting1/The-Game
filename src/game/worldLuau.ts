@@ -6,6 +6,7 @@
 import { toRobloxGeometry } from './rbxlxBuilder';
 import type { RGB } from './sceneTypes';
 import {
+  CITY_LABEL_HEIGHT,
   getWorldMap,
   PLACE_INFO,
   PLACE_LABEL_HEIGHT,
@@ -14,6 +15,8 @@ import {
   WORLD_CAMERA_LIMIT,
   WORLD_CHUNK,
   WORLD_HALF,
+  WORLD_MIST_FULL,
+  WORLD_MIST_START,
   WORLD_PREFABS,
   WORLD_TILE,
   type PrefabKey,
@@ -102,6 +105,9 @@ return {
 	cameraLimit = ${WORLD_CAMERA_LIMIT},
 	chunk = ${WORLD_CHUNK},
 	tile = ${WORLD_TILE},
+	cityLabel = {${CITY_LABEL_HEIGHT.join(',')}},
+	mistStart = ${WORLD_MIST_START},
+	mistFull = ${WORLD_MIST_FULL},
 	regions = {${Object.entries(REGION_NAMES)
     .map(([id, name]) => `${id}=${lua(name)}`)
     .join(',')}},
@@ -151,6 +157,7 @@ local MIN_DIST, MAX_DIST, START_DIST = 110, 300, 205
 local isOpen = false
 local busy = false
 local cityLevel = 1
+local builtTier = 1
 local cityLabel = nil
 local target = Vector3.new(0, 0, 0)
 local goal = Vector3.new(0, 0, 0)
@@ -163,6 +170,11 @@ syncState.OnClientEvent:Connect(function(plots)
 		if cityLabel then cityLabel.Text = tostring(cityLevel) end
 	end
 end)
+
+-- Cinco versões do reino no mapa, uma a cada 5 níveis do Castelo
+local function cityTier()
+	return math.clamp(math.floor(cityLevel / 5) + 1, 1, 5)
+end
 
 -- ---------------------------------------------------------------- Peças
 
@@ -230,6 +242,7 @@ end
 -- ---------------------------------------------------------------- Mundo
 
 local worldFolder, scenery, placeRoot
+local mistParts = {}
 local placesByChunk = {}
 for index, place in ipairs(DATA.places) do
 	placesByChunk[place.chunk] = placesByChunk[place.chunk] or {}
@@ -244,6 +257,75 @@ local function makeOutline(parent)
 	outline.OutlineColor = Color3.fromRGB(48, 36, 30)
 	outline.OutlineTransparency = 0.15
 	outline.Parent = parent
+end
+
+-- O Roblox não aceita shader: a névoa da borda são camadas transparentes em anel,
+-- cada vez mais altas e fechadas para fora, e bolas de névoa que quebram a linha reta
+local MIST_REACH = 1800
+
+local function mistPart(parent, position, size, transparency, shape)
+	local part = Instance.new("Part")
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanTouch = false
+	part.CanQuery = false
+	part.CastShadow = false
+	part.Material = Enum.Material.SmoothPlastic
+	if shape then part.Shape = shape end
+	part.Size = size
+	part.Position = ORIGIN + position
+	part.Transparency = transparency
+	part.Parent = parent
+	table.insert(mistParts, part)
+end
+
+local function buildMist(parent)
+	local start, full = DATA.mistStart, DATA.mistFull
+	-- {distância do centro, altura, transparência}
+	local layers = {
+		{ start, 4, 0.82 },
+		{ start + (full - start) * 0.25, 14, 0.74 },
+		{ start + (full - start) * 0.5, 28, 0.62 },
+		{ start + (full - start) * 0.75, 42, 0.45 },
+		{ full, 56, 0 },
+	}
+	for _, layer in ipairs(layers) do
+		local inner, height, transparency = layer[1], layer[2], layer[3]
+		local band = MIST_REACH - inner
+		local mid = inner + band / 2
+		for _, side in ipairs({ -1, 1 }) do
+			-- Faixas de cima e de baixo pegam os cantos; as dos lados preenchem o meio
+			for _, half in ipairs({ -1, 1 }) do
+				mistPart(parent, Vector3.new(half * MIST_REACH / 2, height, side * mid),
+					Vector3.new(MIST_REACH, 0.2, band), transparency)
+			end
+			mistPart(parent, Vector3.new(side * mid, height, 0), Vector3.new(band, 0.2, inner * 2), transparency)
+		end
+	end
+	local random = Random.new(7)
+	for along = -start, start, 46 do
+		for _, spot in ipairs({
+			Vector3.new(along, 0, -start), Vector3.new(along, 0, start),
+			Vector3.new(-start, 0, along), Vector3.new(start, 0, along),
+		}) do
+			local size = random:NextNumber(46, 84)
+			local jitter = Vector3.new(random:NextNumber(-22, 22), random:NextNumber(-12, 2), random:NextNumber(-22, 22))
+			mistPart(parent, spot + jitter, Vector3.new(size, size, size), 0.8, Enum.PartType.Ball)
+		end
+	end
+end
+
+local mistTint = nil
+local function paintMist()
+	-- Clara de dia, azul escura de noite, para nunca brilhar no escuro
+	local hour = Lighting.ClockTime
+	local night = hour < 6.2 or hour > 18.2
+	local color = night and Color3.fromRGB(62, 80, 108) or Color3.fromRGB(214, 232, 242)
+	if color == mistTint then return end
+	mistTint = color
+	for _, part in ipairs(mistParts) do
+		part.Color = color
+	end
 end
 
 local function ensureWorld()
@@ -264,6 +346,11 @@ local function ensureWorld()
 	placeRoot.Name = "Lugares"
 	placeRoot.Parent = worldFolder
 	makeOutline(placeRoot)
+	local mist = Instance.new("Folder")
+	mist.Name = "Neblina"
+	mist.Parent = worldFolder
+	buildMist(mist)
+	paintMist()
 end
 
 local function addBillboard(folder, place)
@@ -275,7 +362,8 @@ local function addBillboard(folder, place)
 	anchor.CanTouch = false
 	anchor.Transparency = 1
 	anchor.Size = Vector3.new(0.2, 0.2, 0.2)
-	anchor.Position = ORIGIN + Vector3.new(place.x, place.label, place.z)
+	local height = place.kind == "cidade" and DATA.cityLabel[cityTier()] or place.label
+	anchor.Position = ORIGIN + Vector3.new(place.x, height, place.z)
 	anchor.Parent = folder
 
 	local isCity = place.kind == "cidade"
@@ -338,7 +426,12 @@ local function loadChunk(key)
 	end
 	for _, index in ipairs(placesByChunk[key] or {}) do
 		local place = DATA.places[index]
-		spawnModel(place.kind, place.x, place.z, place.yaw, place.scale, places)
+		local modelKey = place.kind
+		if modelKey == "cidade" then
+			builtTier = cityTier()
+			modelKey = "cidade" .. builtTier
+		end
+		spawnModel(modelKey, place.x, place.z, place.yaw, place.scale, places)
 		addBillboard(places, place)
 	end
 	if nightOn then paintWindows(places, true) end
@@ -590,6 +683,8 @@ local function step(dt)
 	cam.FieldOfView = FOV
 	cam.CFrame = CFrame.lookAt(look + Vector3.new(0, math.cos(PITCH_FROM_VERTICAL) * dist, math.sin(PITCH_FROM_VERTICAL) * dist), look)
 
+	-- O Castelo subiu de faixa: refaz o bloco do seu reino
+	if loaded["0_0"] and builtTier ~= cityTier() then unloadChunk("0_0") end
 	streamChunks(2)
 
 	if os.clock() - lastSlow > 0.4 then
@@ -598,6 +693,7 @@ local function step(dt)
 			math.round((target.X + DATA.half) / DATA.tile),
 			math.round((target.Z + DATA.half) / DATA.tile),
 			regionAt(target.X, target.Z))
+		paintMist()
 		-- De noite as janelas acendem; a luz do céu já é a mesma da vila
 		local night = Lighting.ClockTime < 6.2 or Lighting.ClockTime > 18.2
 		if night ~= nightOn then
@@ -650,7 +746,8 @@ local function selectAt(screenPos)
 	for key in pairs(loaded) do
 		for _, index in ipairs(placesByChunk[key] or {}) do
 			local place = DATA.places[index]
-			for _, height in ipairs({ 3, place.label }) do
+			local labelHeight = place.kind == "cidade" and DATA.cityLabel[cityTier()] or place.label
+			for _, height in ipairs({ 3, labelHeight }) do
 				local point, visible = cam:WorldToScreenPoint(ORIGIN + Vector3.new(place.x, height, place.z))
 				local d = (Vector2.new(point.X, point.Y) - screenPos).Magnitude
 				if visible and d < bestDist then best, bestDist = place, d end
