@@ -1,0 +1,152 @@
+# Guia do projeto para o Claude
+
+Kingshot: Construtor de Reino. Um app web (Vite, React, Three.js) que mostra o reino em 3D e
+gera o lugar do Roblox (`.rbxlx`) a partir do mesmo código TypeScript. Leia este guia antes de
+mudar o jogo.
+
+## Regras do dono do projeto
+
+- Responder em português.
+- Usar só o modelo Claude Sonnet 5.6. Sem subagentes e sem outros modelos ou ferramentas de IA.
+- **Não rodar nada localmente**, a única exceção é o Three.js para ver e conferir o que foi
+  feito. Sem testes, lint, build, servidor ou instalação na sessão além do que o Three.js
+  precisar. Ler e editar arquivos e usar git, pode. O resto roda no GitHub.
+- Ao acompanhar o GitHub Actions, olhar no máximo a cada 3 minutos.
+- **Juntar no `main` e publicar no Roblox só com o "sim" dele, a cada vez.**
+- Mandar imagens (antes e depois) conforme cada parte fica pronta.
+- Seguir o design que o jogo já tem.
+- O jogo é só na horizontal, precisa funcionar bem em computador, tablet e celular, e nada
+  pode ficar atrás dos botões do próprio Roblox.
+- Trazer uma recomendação junto de cada mudança.
+- Nomes e marcas fictícios sempre brasileiros.
+- No app, nenhum ícone ou link para o GitHub. O contato é por WhatsApp.
+- Atualizar a documentação no mesmo PR da mudança.
+
+## Como a web e o Roblox se sincronizam
+
+**Não existe sincronização ao vivo.** A web e o Roblox são dois programas separados, cada um
+com o seu salvamento (web: `localStorage`; Roblox: DataStore). O que os mantém parecidos é o
+código:
+
+1. Parte é **gerada** do mesmo TypeScript. Mudou o arquivo, mudou nos dois.
+2. Parte é **copiada à mão** para dentro do Luau. Mudou um lado, é preciso mudar o outro.
+3. Parte existe **só de um lado**.
+
+O Roblox só muda quando o `.rbxlx` é gerado de novo e enviado (ver "Publicar").
+
+### 1. Gerado sozinho
+
+| Na web                                  | Vira no Roblox                         | Quem gera           |
+| --------------------------------------- | -------------------------------------- | ------------------- |
+| `sceneSpec.ts`, `kingdomTerrainSpec.ts` | Cenário fixo do `Workspace`            | `rbxlxBuilder.ts`   |
+| `kingdomBuildingsSpec.ts`               | `KingshotPrefabs` (obras e muralha)    | `kingshotPrefabs.ts` |
+| `constructionTimers.ts`                 | Tempos de obra e andaimes              | `kingshotLuau.ts`   |
+| `worldMapSpec.ts`                       | `KingshotMundoDados` (Mapa do Mundo)   | `worldLuau.ts`      |
+| `GATHER_RULES` e `BOT_RULES`            | Regras da coleta e do ataque           | `worldLuau.ts`      |
+
+(Os arquivos estão em `src/game/`.)
+
+Cuidados:
+
+- O Roblox guarda cada obra em **5 desenhos**, um por estágio (níveis 1, 5, 10, 15 e 20). O
+  desenho em `kingdomBuildingsSpec.ts` só pode depender do estágio (`getVisualTier`), nunca do
+  nível exato.
+- Peça com `plotId` não entra no cenário fixo: o Roblox desenha pelo prefab, só para o jogador.
+- Peça nova da muralha precisa de um nome coberto por `MUTABLE_WALL_PREFIXES`
+  (`rbxlxBuilder.ts`) e pela limpeza no começo do servidor (`kingshotLuau.ts`). Hoje
+  `CastleMerlon` e `CastleButtress` não estão cobertos. Não aparece porque o que se publica é o
+  reino inicial, que só tem a cerca.
+- Forma nova (além de bloco, `wedge`, `cylinder`, `ball`) precisa ser ensinada à web, ao
+  `.rbxlx`, aos prefabs e ao Mundo.
+
+### 2. Copiado à mão: mude os dois lados
+
+Quase tudo abaixo está em `src/game/kingshotLuau.ts`, às vezes **duas vezes** (no servidor,
+`buildKingshotServerLuau`, e no cliente, `buildKingshotClientLuau`).
+
+| Na web                                              | No Luau                                                |
+| --------------------------------------------------- | ------------------------------------------------------ |
+| `PLOT_DEFINITIONS` (`kingdomState.ts`)              | `PLOT_DEFS` (servidor e cliente)                       |
+| `TOWER_SPECS`, `RESOURCE_PLOT_SPECS`, `TROOP_SPECS` | `TOWER_STATS`, `RESOURCE_STATS`, `TROOP_STATS`         |
+| `INTERIOR_FURNITURE` (`buildingInteriors.ts`)       | `INTERIOR_FURNITURE`, `CLIENT_INTERIOR_FURNITURE`      |
+| `getUpgradeCost`, `getVisualTier`, níveis liberados | funções e constantes com o mesmo papel                 |
+| Produção e poder (`computeKingdomTotals`)           | `computeResourceRatesPerMinute`, `CLIENT_PROD_BASE`    |
+| Primeiros passos (`REQUIRED_BASE_RESOURCE_PLOTS`)   | `REQUIRED_BASE_RESOURCES` e `CLIENT_REQUIRED_BASE_RESOURCES`      |
+| Câmera da vila (`cameraLimits.ts`)                  | `CAM_*` e `FREE_CAM_*` no cliente                      |
+| Câmera do Mundo (`components/WorldViewport.tsx`)    | `MIN_DIST`, `MAX_DIST`, `FOV` em `worldLuau.ts`        |
+| Dia e noite, postes, nuvens (`dayNightCycle.ts`)    | `SKY_KEYS`, `getLampFactor`, `CLOUD_*`                 |
+| Lógica da coleta e do ataque (`gathering.ts`)       | `gatherLuau.ts`                                        |
+| Telas e botões (`App.tsx`, `components/`)           | HUD e janelas do cliente, escritos à parte             |
+
+### 3. Só de um lado, ou diferente de propósito
+
+- Visual: a web usa material de desenho e um casco escuro como contorno; o Roblox usa
+  `Highlight` e não aceita shader próprio. A aparência nunca fica idêntica.
+- Cores de dia e noite: os horários são os mesmos, mas cada lado tem os seus valores de luz.
+- A visita de demonstração (`webVisitDemo.ts`) é só da web.
+- Ranking e visita entre jogadores de verdade só existem no Roblox (DataStore); na web são
+  demonstração.
+
+## Onde a web e o Roblox divergem hoje
+
+As que o teste de paridade conhece estão em `KNOWN_DIFFERENCES`
+(`src/game/webRobloxParity.test.ts`).
+
+1. **Cartão "Produção automática" no Roblox mostra números errados.** O servidor paga o mesmo
+   que a web, mas o cartão usa `CLIENT_PROD_BASE` e 0,16 por nível (o certo é 0,22). Erra no
+   moinho, salão, serraria, fundição, quartel e nos abrigos 3 e 4. Recomendado: gerar o cartão a
+   partir de `kingdomState.ts`.
+2. **Muralha com o Castelo nos níveis 2 a 4:** a web mostra a muralha de pedra baixa; o Roblox,
+   a cerca de madeira.
+3. **Poder:** a web recalcula tudo e soma o bônus da muralha (600 + 450 por estágio). O Roblox
+   vai somando a cada ação e não soma esse bônus do mesmo jeito. O teste não cobre.
+4. **Alcance das torres:** web 42, 56 e 48; Roblox 52, 66 e 58. Nenhum lado usa no jogo ainda.
+
+## Como conferir antes de ver no Roblox
+
+1. **Three.js (a única coisa que se roda na sessão):** renderize a cena para ver peças, posições,
+   tamanhos e cores, e mande as imagens. Isso **não** confere o Luau, as telas, a luz do Roblox
+   nem o toque.
+2. **Pull request:** o workflow **Testes** roda testes (com a paridade), lint, build e gera o
+   `.rbxlx` sem publicar. O check que resume é o `ci-ok`.
+3. **Studio:** em **Publicar no Roblox**, escolha a branch e **Saved**, abra o lugar no Studio,
+   aperte Play e olhe o Output (mensagens `[Kingshot]`). Só o dono publica ou manda publicar.
+
+**O Luau nunca é executado no CI.** Ele é texto dentro do TypeScript: erro de sintaxe ou de
+lógica só aparece no Studio. Cuidado também com `${` e barras invertidas dentro desses textos.
+Os testes de `rbxlxBuilder.test.ts` procuram trechos exatos do Luau. Pelo histórico, o topo do cliente está perto do limite de variáveis
+locais do Luau: ponha código novo dentro de `do ... end`.
+
+### O que o teste de paridade cobre
+
+`src/game/webRobloxParity.test.ts` lê o que o gerador escreve e compara com a web: cenário fixo
+(peças, posições, tamanhos, cores), obras em todos os níveis, muralha, torres, recursos, tropas,
+móveis, terrenos, custos, produção, câmeras, horários de dia e noite, postes, nuvens, Mapa do
+Mundo e regras da coleta e do ataque.
+
+Não cobre: o comportamento dos scripts, o desenho das telas, as cores de luz, rotação no cenário
+fixo e no Mundo, nem uma constante nova que ninguém ligou ao teste. Ao copiar um valor novo para
+o Luau, **acrescente a comparação no teste**. Se ele falhar, corrija o lado errado; não aumente a
+lista de diferenças para passar.
+
+## Publicar
+
+Manual, na aba **Actions**, workflow **Publicar no Roblox**:
+
+- **Saved:** salva a versão no Roblox sem mostrar aos jogadores. Vale para qualquer branch.
+- **Published:** publica para os jogadores. Só a partir do `main`.
+
+A publicação troca o lugar inteiro pelo reino inicial gerado pelo código; o que foi editado só
+no Studio se perde. Usa os segredos `ROBLOX_API_KEY`, `ROBLOX_UNIVERSE_ID` e `ROBLOX_PLACE_ID`
+do repositório. Nunca escreva o valor deles em arquivo, conversa ou log. O servidor local
+(`server.ts`) também tem uma rota que publica; ela vale a mesma regra: só com o sim dele.
+
+Cada jogador tem o progresso salvo em DataStore (`KingshotPlayerSave_v1`, `KingshotColeta_v1`).
+Ao mudar o formato, leia os salvamentos antigos sem perder nada.
+
+## Outros cuidados
+
+- O projeto nasceu no AI Studio, que não puxa as mudanças sozinho: reimporte antes de continuar
+  por lá.
+- Antes de começar, veja os PRs abertos: `kingshotLuau.ts`, `App.tsx` e
+  `BaseplateViewport.tsx` costumam ser mexidos por várias frentes ao mesmo tempo.
