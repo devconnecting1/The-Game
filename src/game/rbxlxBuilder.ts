@@ -131,6 +131,10 @@ function serializePart(part: ScenePartSpec): string {
     part.name.startsWith('LampCap') ||
     part.name.startsWith('LogFallen') ||
     part.name.startsWith('LogMoss') ||
+    part.name.startsWith('BackRidge') ||
+    part.name.startsWith('FarTree') ||
+    part.name.startsWith('HighlandShelf') ||
+    part.name.startsWith('Farm') ||
     maxDim <= 2.4;
   const isFlatGround =
     !part.plotId &&
@@ -196,7 +200,7 @@ export function buildRbxlxFromSpec(spec: SceneSpec): string {
   const staticParts = spec.parts.filter((part) => !part.plotId && !isMutableWallPart(part.name));
   // Árvores, arbustos, pedras e montanhas vão num grupo com contorno de desenho;
   // o chão e os caminhos ficam fora para o traço não virar moldura no terreno.
-  const isScenery = (name: string) => /^(Pine|Oak|Birch|Cypress|Shrub|Rock|LogFallen|HorizonMtn|FlankMtn)/.test(name);
+  const isScenery = (name: string) => /^(Pine|Oak|Birch|Cypress|Shrub|Rock|LogFallen|HorizonMtn|FlankMtn|HayStack|HayCap|CampTent)/.test(name);
   const scenery = staticParts.filter((part) => isScenery(part.name));
   const ground = staticParts.filter((part) => !isScenery(part.name));
   const staticXml = `${ground.map(serializePart).join('\n')}
@@ -372,6 +376,7 @@ export function buildRbxlxFromSpec(spec: SceneSpec): string {
   <Item class="StarterGui" referent="RBX_SG">
     <Properties>
       <string name="Name">StarterGui</string>
+      <token name="ScreenOrientation">2</token>
     </Properties>
   </Item>
 </roblox>`;

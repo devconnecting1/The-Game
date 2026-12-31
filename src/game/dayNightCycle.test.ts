@@ -103,7 +103,7 @@ test('clouds stay low, drift slowly, wrap cleanly, and fade over Base & Terreno'
 });
 
 test('region street lamps turn off during day, ramp smoothly at dusk/dawn, and stay softly lit at night', () => {
-  assert.equal(REGION_STREET_LAMPS.length, 15);
+  assert.equal(REGION_STREET_LAMPS.length, 20);
   assert.ok(REGION_LIGHT_ANCHORS.length <= 8, 'keep WebGL light count low and globalized');
 
   assert.equal(getLampFactor(12.0), 0);

@@ -85,6 +85,16 @@ export const CLOUD_CLUSTERS: CloudClusterDef[] = [
   { id: 'c7', x: 64, y: 47, z: 128, sx: 28, sz: 14, speed: 3.0 },
 ];
 
+/** Discos que formam uma nuvem redonda (o primeiro é a base, o segundo o topo). */
+export function cloudPuffs(c: CloudClusterDef): Array<{ dx: number; dy: number; d: number; h: number }> {
+  return [
+    { dx: 0, dy: 0, d: c.sz * 1.1, h: 3.2 },
+    { dx: -c.sx * 0.1, dy: 2.8, d: c.sz * 0.7, h: 2.4 },
+    { dx: -c.sx * 0.34, dy: -0.2, d: c.sz * 0.78, h: 2.6 },
+    { dx: c.sx * 0.32, dy: -0.1, d: c.sz * 0.86, h: 2.7 },
+  ];
+}
+
 function clamp01(v: number): number {
   return v < 0 ? 0 : v > 1 ? 1 : v;
 }
@@ -128,6 +138,12 @@ export const REGION_STREET_LAMPS: RegionLampDef[] = [
   { id: 'gw', x: -96, z: 138 },
   { id: 'gm', x: -75, z: 125 },
   { id: 'ge', x: -30, z: 125 },
+  // Plantações, acampamento e pontas da avenida
+  { id: 'fs', x: 48, z: 176 },
+  { id: 'fw', x: -56, z: 166 },
+  { id: 'aw', x: -116, z: 123 },
+  { id: 'ae', x: 122, z: 123 },
+  { id: 'camp', x: 70, z: 80 },
 ];
 
 /** Curated weak, wide-radius warm fill anchors (keeps WebGL light count low & lighting globalized). */
@@ -258,11 +274,11 @@ const KEYFRAMES: Keyframe[] = [
     skyHorizon: [0.118, 0.165, 0.278],
     fogColor: [0.105, 0.145, 0.24],
     fogDensity: 0.0021,
-    sunColor: [0.64, 0.76, 0.96],
-    sunIntensity: 0.78,
-    hemiSky: [0.24, 0.34, 0.56],
-    hemiGround: [0.16, 0.18, 0.24],
-    hemiIntensity: 0.76,
+    sunColor: [0.58, 0.72, 1.0],
+    sunIntensity: 1.15,
+    hemiSky: [0.4, 0.52, 0.88],
+    hemiGround: [0.24, 0.27, 0.46],
+    hemiIntensity: 1.02,
     rimColor: [0.46, 0.58, 0.86],
     rimIntensity: 0.28,
     exposure: 0.96,
@@ -296,7 +312,7 @@ const KEYFRAMES: Keyframe[] = [
     skyHorizon: [0.96, 0.72, 0.52],
     fogColor: [0.89, 0.72, 0.58],
     fogDensity: 0.0017,
-    sunColor: [1.0, 0.81, 0.58],
+    sunColor: [1.0, 0.76, 0.5],
     sunIntensity: 2.05,
     hemiSky: [0.68, 0.69, 0.84],
     hemiGround: [0.48, 0.42, 0.36],
@@ -334,7 +350,7 @@ const KEYFRAMES: Keyframe[] = [
     skyHorizon: [0.784, 0.894, 0.941],
     fogColor: [0.784, 0.894, 0.941],
     fogDensity: 0.0014,
-    sunColor: [1.0, 0.96, 0.88],
+    sunColor: [1.0, 0.94, 0.82],
     sunIntensity: 2.7,
     hemiSky: [0.56, 0.76, 0.92],
     hemiGround: [0.51, 0.604, 0.69],
@@ -353,7 +369,7 @@ const KEYFRAMES: Keyframe[] = [
     skyHorizon: [0.97, 0.62, 0.4],
     fogColor: [0.89, 0.63, 0.47],
     fogDensity: 0.0018,
-    sunColor: [1.0, 0.71, 0.44],
+    sunColor: [1.0, 0.62, 0.34],
     sunIntensity: 2.15,
     hemiSky: [0.62, 0.56, 0.72],
     hemiGround: [0.46, 0.36, 0.32],
@@ -391,11 +407,11 @@ const KEYFRAMES: Keyframe[] = [
     skyHorizon: [0.118, 0.165, 0.278],
     fogColor: [0.105, 0.145, 0.24],
     fogDensity: 0.0021,
-    sunColor: [0.64, 0.76, 0.96],
-    sunIntensity: 0.78,
-    hemiSky: [0.24, 0.34, 0.56],
-    hemiGround: [0.16, 0.18, 0.24],
-    hemiIntensity: 0.76,
+    sunColor: [0.58, 0.72, 1.0],
+    sunIntensity: 1.15,
+    hemiSky: [0.4, 0.52, 0.88],
+    hemiGround: [0.24, 0.27, 0.46],
+    hemiIntensity: 1.02,
     rimColor: [0.46, 0.58, 0.86],
     rimIntensity: 0.28,
     exposure: 0.96,

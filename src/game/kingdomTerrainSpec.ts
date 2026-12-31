@@ -1,4 +1,6 @@
-import { CLOUD_CLUSTERS, computeCloudOpacity, REGION_STREET_LAMPS } from './dayNightCycle';
+import { CLOUD_CLUSTERS, cloudPuffs, computeCloudOpacity, REGION_STREET_LAMPS } from './dayNightCycle';
+import { addHighlands, addMassif, backRidgeMassifs, HIGHLAND_TOP, isOnHighland, type Massif, type MassifKind } from './kingdomMountains';
+import { addRoadSign, addVillageProps, villagePropFootprints } from './kingdomVillageProps';
 import { hash2, KPAL, type PartBuilder, type RGB } from './sceneTypes';
 
 interface RoadTrim {
@@ -368,8 +370,8 @@ function addOakTree(b: PartBuilder, x: number, z: number, scale = 1, baseY = 0, 
 /** Bétula de outono: tronco claro e copa dourada. */
 function addBirchTree(b: PartBuilder, x: number, z: number, scale = 1, baseY = 0, yaw = 0): void {
   const s = scale;
-  addRound(b, 'BirchTrunk', x, baseY, z, 0.95 * s, 5.4 * s, KPAL.birchBark, 'cylinder');
-  addRound(b, 'BirchBarkBand', x, baseY + 2.3 * s, z, 1.04 * s, 0.4 * s, KPAL.rockDark, 'cylinder');
+  addRound(b, 'BirchTrunk', x, baseY, z, 1.45 * s, 5.4 * s, KPAL.birchBark, 'cylinder');
+  addRound(b, 'BirchBarkBand', x, baseY + 2.3 * s, z, 1.56 * s, 0.4 * s, KPAL.rockDark, 'cylinder');
   addRound(b, 'BirchCrownLow', x, baseY + 4.0 * s, z, 4.6 * s, 4.6 * s, KPAL.birchGoldDark);
   addRound(b, 'BirchCrownMid', x + 0.4 * Math.cos(yaw) * s, baseY + 6.7 * s, z - 0.3 * s, 3.4 * s, 3.4 * s, KPAL.birchGoldLight);
   addRound(b, 'BirchCrownTip', x, baseY + 8.9 * s, z, 2.0 * s, 2.0 * s, KPAL.wheatLight);
@@ -929,86 +931,6 @@ function addFallenLog(b: PartBuilder, x: number, z: number, yaw = 0, baseY = 0):
   });
 }
 
-/** Layered stylized craggy mountain peak for horizon & valley flanking cliffs. */
-function addMountainPeak(
-  b: PartBuilder,
-  namePrefix: string,
-  x: number,
-  z: number,
-  sx: number,
-  sy: number,
-  sz: number,
-  yaw = 0,
-  craggy = false
-): void {
-  b.boxOn(
-    `${namePrefix}Base`,
-    x,
-    -2.5,
-    z,
-    sx,
-    sy * 0.46,
-    sz,
-    craggy ? KPAL.cliffDark : KPAL.mtnMid,
-    'smoothPlastic',
-    { rotation: [0, yaw, 0] }
-  );
-  b.boxOn(
-    `${namePrefix}Mid`,
-    x + (craggy ? sx * 0.04 : 2),
-    sy * 0.42 - 2.5,
-    z - (craggy ? 0 : 2),
-    sx * 0.68,
-    sy * 0.36,
-    sz * 0.68,
-    craggy ? KPAL.cliffMid : KPAL.mtnFar,
-    'smoothPlastic',
-    { rotation: [0, yaw + 0.18, 0] }
-  );
-  b.boxOn(
-    `${namePrefix}Cap`,
-    x - (craggy ? sx * 0.03 : 1),
-    sy * 0.74 - 2.5,
-    z - (craggy ? 1 : 3),
-    sx * 0.36,
-    sy * 0.28,
-    sz * 0.36,
-    KPAL.cliffLight,
-    'smoothPlastic',
-    { rotation: [0, yaw - 0.15, 0] }
-  );
-
-  // Rampas sobre os degraus quebram o aspecto de caixa empilhada
-  const ledge = 0.15;
-  const tiers: Array<[number, number, number, number, number, number, number]> = [
-    // centro x, centro z, largura, profundidade, topo do degrau, altura da rampa, giro
-    [x, z, sx, sz, sy * 0.46 - 2.5, sy * 0.24, yaw],
-    [x + (craggy ? sx * 0.04 : 2), z - (craggy ? 0 : 2), sx * 0.68, sz * 0.68, sy * 0.78 - 2.5, sy * 0.18, yaw + 0.18],
-  ];
-  tiers.forEach(([cx, cz, w, d, top, h, turn], t) => {
-    for (let side = 0; side < 4; side++) {
-      const a = turn + (side * Math.PI) / 2;
-      const span = side % 2 === 0 ? w : d;
-      const reach = side % 2 === 0 ? d : w;
-      const run = reach * ledge;
-      const slide = (hash2(side, t, Math.round(x * 7 + z)) - 0.5) * span * 0.2;
-      const off = reach / 2 - run / 2;
-      b.boxOn(
-        `${namePrefix}Crag`,
-        cx - Math.sin(a) * off + Math.cos(a) * slide,
-        top,
-        cz - Math.cos(a) * off - Math.sin(a) * slide,
-        span * 0.66,
-        h,
-        run,
-        (side + t) % 2 === 0 ? KPAL.cliffMid : KPAL.cliffLight,
-        'smoothPlastic',
-        { rotation: [0, a, 0], shape: 'wedge', canCollide: false }
-      );
-    }
-  });
-}
-
 export function buildKingdomTerrain(b: PartBuilder): void {
   // === WIDE SEAMLESS MEADOW VALLEY FLOOR (single unified lawn across Base, Terreno & Globais — zero ugly square zone mats!) ===
   const valleyBaseCol: RGB = KPAL.grassBase;
@@ -1016,10 +938,10 @@ export function buildKingdomTerrain(b: PartBuilder): void {
   b.boxOn('ValleyFloor', 0, -4.0, 24, 620, 4.0, 560, valleyBaseCol, 'smoothPlastic');
   b.boxOn('ValleyHorizon', 0, -6.5, 18, 980, 2.5, 900, valleyOuterCol, 'smoothPlastic');
 
-  // Cohesive low-contrast outer foothill terraces strictly framing the forest/mountain perimeter
-  // (never cutting straight rectangular borders beside Base, Terreno, or Globais plots!)
-  const foothillMain: RGB = [0.37, 0.66, 0.29];
-  const foothillDeep: RGB = [0.33, 0.6, 0.29];
+  // Pés de colina rentes ao chão e na cor da grama: antes eram degraus escuros
+  // que apareciam como retângulos no gramado.
+  const foothillMain: RGB = valleyBaseCol;
+  const foothillDeep: RGB = valleyBaseCol;
   const foothills: Array<[number, number, number, number, number, number, RGB]> = [
     // North highland woodland shelf
     [-86, -112, 118, 2.4, 56, -0.1, foothillMain],
@@ -1042,8 +964,8 @@ export function buildKingdomTerrain(b: PartBuilder): void {
     [234, 150, 78, 2.6, 114, -0.12, foothillDeep],
     [204, 224, 96, 1.25, 62, -0.22, foothillMain],
   ];
-  for (const [fx, fz, sx, sy, sz, yaw, col] of foothills) {
-    b.boxOn('FoothillShelf', fx, -0.4, fz, sx, sy, sz, col, 'smoothPlastic', {
+  for (const [fx, fz, sx, , sz, yaw, col] of foothills) {
+    b.boxOn('FoothillShelf', fx, -0.42, fz, sx, 0.44, sz, col, 'smoothPlastic', {
       rotation: [0, yaw, 0],
     });
   }
@@ -1117,6 +1039,18 @@ export function buildKingdomTerrain(b: PartBuilder): void {
   spur(-28, -62.5, -28, -52, 'TowerSpurNW');
   spur(28, -62.5, 28, -51, 'TowerSpurNE');
 
+  // Onde o ramal reto encontra a ligação curva faltava a junta: a estrada parecia cortada
+  for (const [name, jx, jz] of [
+    ['MillLane', -56, -50],
+    ['SawLane', 54, -48],
+    ['SmeltLane', 80, -12],
+    ['BarracksLane', -68, -6],
+    ['Casa3Lane', -62, 34],
+    ['TowerLaneS', 16, 54],
+  ] as Array<[string, number, number]>) {
+    addSingleRoadCap(b, name, jx, jz, lane, 0, 0.008);
+  }
+
   // Estrada real: sai do anel, passa pelo portão e chega à avenida do Terreno
   const outerW = 5.2;
   const outerH = halfSizes(outerW);
@@ -1131,7 +1065,12 @@ export function buildKingdomTerrain(b: PartBuilder): void {
   });
 
   // Continuous East-West cobblestone avenue seamlessly linking Globais (west) <-> Terreno (east)
-  addAxisRoad(b, -110, 132, 114, 132, outerW, 'OuterAve', { cobblestone: true });
+  addAxisRoad(b, -116, 132, 122, 132, outerW, 'OuterAve', { cobblestone: true });
+  // As pontas terminam numa pracinha com placa, em vez de cortar no meio do gramado
+  for (const [ex, sx, turn] of [[-116, -122.6, 0.5], [122, 128.6, -0.5]]) {
+    addSingleRoadCap(b, 'OuterAve', ex, 132, 10, 0, 0.012);
+    addRoadSign(b, sx, 126.5, turn);
+  }
 
   // 6 crisp flush T-junction spurs connecting straight from OuterAve directly into each Terreno plot foundation entrance
   for (const [sx, endZ] of [
@@ -1158,7 +1097,7 @@ export function buildKingdomTerrain(b: PartBuilder): void {
 
   // === MOUNTAIN AMPHITHEATER DEFINITIONS (shared with nature placement to guarantee ZERO clipping!) ===
   // Northern horizon peaks (widened across full panorama!)
-  const northMtns: Array<[number, number, number, number, number, number]> = [
+  const northMtns: Massif[] = [
     [-212, -142, 82, 40, 56, -0.22],
     [-136, -148, 72, 42, 48, 0.0],
     [-78, -154, 78, 52, 52, 0.22],
@@ -1170,7 +1109,7 @@ export function buildKingdomTerrain(b: PartBuilder): void {
   ];
 
   // West Mountain Ridge — solidly anchors the West Curtain Wall & frames outer Terreno!
-  const westMtns: Array<[number, number, number, number, number, number]> = [
+  const westMtns: Massif[] = [
     [-112, -8, 46, 36, 46, 0.18], // Direct stone anchor massif wrapping West Bastion (-98, -6)
     [-106, -24, 30, 24, 30, -0.35], // Cliff shoulder wrapping behind wall joint
     [-126, -54, 54, 40, 54, -0.14],
@@ -1184,7 +1123,7 @@ export function buildKingdomTerrain(b: PartBuilder): void {
   ];
 
   // East Mountain Ridge — solidly anchors the East Curtain Wall & frames outer Terreno!
-  const eastMtns: Array<[number, number, number, number, number, number]> = [
+  const eastMtns: Massif[] = [
     [120, 6, 46, 36, 48, -0.2], // Direct stone anchor massif wrapping East Bastion (107.5, 8)
     [116, -12, 32, 24, 30, 0.32], // Cliff shoulder wrapping behind wall joint
     [134, -44, 56, 42, 56, 0.14],
@@ -1197,27 +1136,15 @@ export function buildKingdomTerrain(b: PartBuilder): void {
     [244, 34, 80, 34, 72, 0.24],
   ];
 
-  // Build exact rotated OBBs for mountain Base + Mid tiers so no tree/rock/shrub ever intersects a cliff
+  // Pegadas de montanhas, plantações e barracas: nada nasce em cima delas
   type RotBox2D = { cx: number; cz: number; hx: number; hz: number; yaw: number };
   const mountainObs: RotBox2D[] = [];
-  const pushMtnBoxes = (
-    list: Array<[number, number, number, number, number, number]>,
-    craggy: boolean
-  ) => {
-    for (const [mx, mz, sx, , sz, yaw] of list) {
-      mountainObs.push({ cx: mx, cz: mz, hx: sx / 2, hz: sz / 2, yaw });
-      mountainObs.push({
-        cx: mx + (craggy ? sx * 0.04 : 2),
-        cz: mz - (craggy ? 0 : 2),
-        hx: (sx * 0.68) / 2,
-        hz: (sz * 0.68) / 2,
-        yaw: yaw + 0.18,
-      });
-    }
-  };
-  pushMtnBoxes(northMtns, false);
-  pushMtnBoxes(westMtns, true);
-  pushMtnBoxes(eastMtns, true);
+  for (const [mx, mz, sx, , sz, yaw] of [...northMtns, ...westMtns, ...eastMtns, ...backRidgeMassifs().map((r) => r.massif)]) {
+    mountainObs.push({ cx: mx, cz: mz, hx: sx / 2, hz: sz / 2, yaw });
+  }
+  for (const [px, pz, pw, pd] of villagePropFootprints()) {
+    mountainObs.push({ cx: px, cz: pz, hx: pw / 2, hz: pd / 2, yaw: 0 });
+  }
 
   const isInsideRotBox = (x: number, z: number, box: RotBox2D, pad: number): boolean => {
     const dx = x - box.cx;
@@ -1243,15 +1170,8 @@ export function buildKingdomTerrain(b: PartBuilder): void {
   };
 
   // Compute exact foothill shelf top elevation at (x, z) so trunks & rocks stand cleanly on top (never sunk!)
-  const groundTopAt = (x: number, z: number, pad = 1.6): number => {
-    let topY = 0;
-    for (const [fx, fz, sx, sy, sz, yaw] of foothills) {
-      if (isInsideRotBox(x, z, { cx: fx, cz: fz, hx: sx / 2, hz: sz / 2, yaw }, pad)) {
-        topY = Math.max(topY, sy - 0.4);
-      }
-    }
-    return topY;
-  };
+  const groundTopAt = (x: number, z: number, _pad = 1.6): number =>
+    isOnHighland(x, z) ? HIGHLAND_TOP : 0;
 
   // Folga 2D contra caminhos e terrenos (o que já foi emitido até aqui)
   const townParts = b.parts.filter((p) => /Curb|Surface|Center|Joint|Found|KeepPlaza/.test(p.name));
@@ -1267,6 +1187,8 @@ export function buildKingdomTerrain(b: PartBuilder): void {
       const ez = Math.max(0, Math.abs(cz - p.position[2]) - halfZ);
       return ex * ex + ez * ez > radius * radius;
     });
+
+  addVillageProps(b);
 
   // === DIVERSE MIXED WOODLAND FOREST (Pine, Oak, Golden Birch, Cypress) ===
   type TreeKind = 'pine' | 'oak' | 'birch' | 'cypress';
@@ -1432,6 +1354,8 @@ export function buildKingdomTerrain(b: PartBuilder): void {
     [-96, 48, 5], [-82, 72, 6], [-100, 88, 5], [-62, 90, 4], [102, 66, 6], [118, 96, 5],
     [82, 84, 3], [98, 44, 4], [-6, 192, 5], [34, 200, 4], [112, 192, 5], [-132, 96, 6],
     [152, 108, 6], [30, 176, 3], [80, 180, 3], [-92, -46, 3], [106, -52, 4], [-62, -88, 4], [66, -90, 4], [8, -94, 4],
+    [-140, 104, 4], [-130, 152, 4], [-108, 206, 4], [-58, 214, 4], [-8, 224, 4], [48, 226, 4],
+    [96, 220, 4], [146, 200, 4], [166, 90, 4], [-146, 56, 3], [128, 58, 3], [-112, -104, 3], [118, -108, 3],
   ];
   groves.forEach(([gx, gz, count], g) => {
     for (let i = 0; i < count; i++) {
@@ -1662,9 +1586,9 @@ export function buildKingdomTerrain(b: PartBuilder): void {
   ];
 
   // Add subtle organic scatter ring across the broader meadow clearings (deterministic hash)
-  for (let i = 0; i < 72; i++) {
-    const gx = -114 + hash2(i, 1, 71) * 242;
-    const gz = -68 + hash2(i, 2, 83) * 238;
+  for (let i = 0; i < 190; i++) {
+    const gx = -168 + hash2(i, 1, 71) * 346;
+    const gz = -108 + hash2(i, 2, 83) * 338;
     const pick = hash2(i, 3, 97);
     const kind: 'grass' | 'fern' | 'clover' =
       pick < 0.55 ? 'grass' : pick < 0.8 ? 'fern' : 'clover';
@@ -1724,41 +1648,38 @@ export function buildKingdomTerrain(b: PartBuilder): void {
   }
 
   // === MOUNTAIN AMPHITHEATER (North Horizon + West & East Flanks anchored right to the Wall!) ===
-  for (const [mx, mz, sx, sy, sz, yaw] of northMtns) {
-    addMountainPeak(b, 'HorizonMtn', mx, mz, sx, sy, sz, yaw, false);
+  // Formatos e tons alternados; os dois que seguram a muralha são picos.
+  const kinds: MassifKind[] = ['peak', 'mesa', 'crags', 'peak', 'crags', 'mesa'];
+  const sides: Array<[string, Massif[], number]> = [
+    ['HorizonMtn', northMtns, 1],
+    ['FlankMtnW', westMtns, 0],
+    ['FlankMtnE', eastMtns, 3],
+  ];
+  for (const [prefix, list, offset] of sides) {
+    list.forEach((massif, i) => {
+      addMassif(b, prefix, massif, kinds[(i + offset) % kinds.length], prefix === 'HorizonMtn' ? i + 1 : i);
+    });
   }
-  for (const [mx, mz, sx, sy, sz, yaw] of westMtns) {
-    addMountainPeak(b, 'FlankMtnW', mx, mz, sx, sy, sz, yaw, true);
-  }
-  for (const [mx, mz, sx, sy, sz, yaw] of eastMtns) {
-    addMountainPeak(b, 'FlankMtnE', mx, mz, sx, sy, sz, yaw, true);
-  }
+  // As duas primeiras de cada lado encostam na muralha: ficam sempre como pico
+  addHighlands(b);
 
   // Lowered soft translucent sky clouds that drift slowly & fade over built regions
   for (const c of CLOUD_CLUSTERS) {
     const tr = Math.round((1 - computeCloudOpacity(c.x, c.z)) * 100) / 100;
-    const baseH = 3.2;
-    const topH = 2.4;
-    b.box(`SkyCloud_${c.id}`, c.x, c.y, c.z, c.sx, baseH, c.sz, KPAL.cloudWhite, 'smoothPlastic', {
-      canCollide: false,
-      transparency: tr,
+    cloudPuffs(c).forEach((puff, i) => {
+      b.box(
+        `${i === 0 ? 'SkyCloud' : 'SkyCloudTop'}_${c.id}`,
+        c.x + puff.dx,
+        c.y + puff.dy,
+        c.z,
+        puff.d,
+        puff.h,
+        puff.d,
+        KPAL.cloudWhite,
+        'smoothPlastic',
+        { canCollide: false, transparency: tr, shape: 'cylinder' }
+      );
     });
-    // Seated strictly flush on top of SkyCloud (zero internal overlap!)
-    b.box(
-      `SkyCloudTop_${c.id}`,
-      c.x - c.sx * 0.14,
-      c.y + baseH / 2 + topH / 2,
-      c.z,
-      c.sx * 0.56,
-      topH,
-      c.sz * 0.64,
-      KPAL.cloudWhite,
-      'smoothPlastic',
-      {
-        canCollide: false,
-        transparency: tr,
-      }
-    );
   }
 
   // === REGION STREET LAMPS (auto dusk-to-dawn weak globalized lighting across Base & Terreno) ===

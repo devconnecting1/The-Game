@@ -11,6 +11,15 @@ App web que mostra o reino em 3D e gera o lugar do Roblox (`.rbxlx`).
 - **Luz:** na web, material de desenho com três degraus; no Roblox, só peças lisas, cor
   mais viva e menos névoa (o Roblox não aceita shader próprio).
 - **Vila:** caminhos curvos de terra em dois anéis em volta do castelo.
+- **Vale fechado:** fora da área jogável o chão vira planalto, com fileiras de montanhas
+  até o horizonte (`kingdomMountains.ts`). Três formatos (pico, platô e agulhas) e três
+  tons de rocha.
+- **Vida no campo:** plantações, feno, lenha e barracas (`kingdomVillageProps.ts`).
+- **Dia e noite:** luar azul claro, postes com luz quente e janelas acesas.
+- **Celular e tablet:** sem contorno no cenário, sem raios de sol e sem vegetação miúda
+  no Roblox; menos pixels e sombra menor na web.
+- **Só na horizontal:** no Roblox, `ScreenOrientation = LandscapeSensor`; na web, um aviso
+  pede para girar o aparelho.
 
 ## Testes
 
