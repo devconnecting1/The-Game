@@ -21,12 +21,15 @@ O check que resume tudo é o `ci-ok`.
 ## Publicar no Roblox
 
 A publicação é manual. Na aba **Actions**, abra **Publicar no Roblox**, clique em
-**Run workflow**, escolha a branch `main` e o tipo:
+**Run workflow**, escolha a branch e o tipo:
 
 - **Saved:** salva a versão no Roblox sem mostrar aos jogadores.
 - **Published:** publica para os jogadores.
 
 Recomendado: enviar primeiro como **Saved**, conferir no Studio e depois publicar.
+
+Para conferir uma mudança antes de juntar, escolha a branch dela com **Saved** e abra o
+lugar no Studio. **Published** só funciona a partir da `main`.
 
 O envio substitui o lugar inteiro pelo reino inicial gerado pelo código. O que foi
 editado só no Studio não é mantido.
