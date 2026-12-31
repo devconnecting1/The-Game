@@ -1321,7 +1321,7 @@ test('Roblox exports realistic Future lighting, soft shadows, post-processing, a
   // Realistic Lighting XML settings
   assert.ok(xml.includes('<token name="Technology">4</token>'));
   assert.ok(xml.includes('<float name="ShadowSoftness">0.28</float>'));
-  assert.ok(xml.includes('<float name="EnvironmentDiffuseScale">0.85</float>'));
+  assert.ok(xml.includes('<float name="EnvironmentDiffuseScale">0.6</float>'));
   assert.ok(xml.includes('<float name="EnvironmentSpecularScale">0.32</float>'));
   assert.ok(xml.includes('<float name="ExposureCompensation">-0.18</float>'));
   assert.ok(xml.includes('<Color3 name="ColorShift_Top">'));

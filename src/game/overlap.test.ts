@@ -64,7 +64,8 @@ test('Vila: árvore, arbusto, pedra e planta não atravessam montanha, muralha, 
     const fixed = grid(
       parts.filter((p) => isMountainRock(p.name) || isFixedScenery(p.name) || isPlotGround(p.name) || isWall(p.name))
     );
-    collide(parts.filter((p) => isLoose(p.name)), fixed, found);
+    // Peça com plotId é do próprio prédio (a lenha da serraria, por exemplo)
+    collide(parts.filter((p) => isLoose(p.name) && p.plotId === undefined), fixed, found);
   }
   report('peças soltas atravessando', found);
 });

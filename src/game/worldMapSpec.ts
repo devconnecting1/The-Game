@@ -1087,7 +1087,8 @@ function buildGround(
     spot(x, z, d, 0.12, KPAL.grassForest);
     spot(x + Math.cos(a) * d * 0.4, z + Math.sin(a) * d * 0.4, d * 0.66, 0.12, KPAL.grassForest);
   };
-  for (const [x, z] of groves) lobed(x, z, 40 + hash2(Math.round(x), Math.round(z), 17) * 14);
+  // Um disco só por mata: o arquivo de dados do Roblox tem limite de tamanho
+  for (const [x, z] of groves) spot(x, z, 46 + hash2(Math.round(x), Math.round(z), 17) * 18, 0.12, KPAL.grassForest);
   for (const m of landmarks) {
     const radius = MOUNTAIN_RADIUS[m.prefab as MountainKey];
     if (radius) lobed(m.x, m.z, radius * m.scale * 2 + 12);
@@ -1256,7 +1257,7 @@ export function buildWorldMap(): WorldMap {
           scatter(main, x, z, 4, seed + 6);
           if (props.length > before) keep.push({ x, z, r: 2.4 });
         }
-        if (props.length - first >= 4 && Math.abs(gx) < 680 && Math.abs(gz) < 680) groveSpots.push([gx, gz]);
+        if (props.length - first >= 6 && Math.abs(gx) < 680 && Math.abs(gz) < 680) groveSpots.push([gx, gz]);
       }
       for (let k = 0; k < 14; k++) {
         const x = ox + hash2(cx + k * 23, cz, 91) * WORLD_CHUNK;
