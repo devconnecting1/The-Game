@@ -584,6 +584,8 @@ export const BaseplateViewport: React.FC<BaseplateViewportProps> = ({
     controls.panSpeed = 1.05;
     controls.zoomSpeed = 1.05;
     controls.screenSpacePanning = false;
+    // Zoom no ponto entre os dedos (ou sob o mouse), como no Roblox e no Mundo
+    controls.zoomToCursor = true;
     controls.mouseButtons = {
       LEFT: THREE.MOUSE.PAN,
       MIDDLE: THREE.MOUSE.DOLLY,

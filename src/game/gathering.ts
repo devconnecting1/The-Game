@@ -1,11 +1,12 @@
 /**
- * Coleta no Mapa do Mundo: uma equipe sai do reino, trabalha numa roça (comida) ou num
- * garimpo (ouro) e volta com a carga. As mesmas regras valem na web e no Roblox
- * (o Roblox recebe estes números pelo módulo de dados do mundo).
+ * Equipes no Mapa do Mundo: uma equipe sai do reino, trabalha numa roça (comida) ou num
+ * garimpo (ouro), ou ataca uma base Bot, e volta com a carga. As mesmas regras valem na
+ * web e no Roblox (o Roblox recebe estes números pelo módulo de dados do mundo).
  */
-import type { KingdomState } from './kingdomState';
+import { TROOP_SPECS, type KingdomState, type TroopType } from './kingdomState';
 
 export type GatherKind = 'roca' | 'garimpo';
+export type MarchKind = GatherKind | 'bot';
 export type GatherResource = 'food' | 'gold';
 
 export const GATHER_RULES = {
@@ -21,11 +22,60 @@ export const GATHER_RULES = {
   restSeconds: 300,
 } as const;
 
+/**
+ * Bases Bot: a força cresce mais rápido que o saque, para as distantes pedirem um exército
+ * de verdade. O ataque só sai se as tropas forem tão fortes quanto a base: sem sorte e sem
+ * perder soldados nesta primeira versão.
+ */
+export const BOT_RULES = {
+  /** Força = base + (nível-1) × linear + (nível-1)² × curva. */
+  powerBase: 150,
+  powerLinear: 120,
+  powerCurve: 10,
+  goldPerLevel: 60,
+  foodPerLevel: 40,
+  battleBaseSeconds: 20,
+  battlePerLevelSeconds: 4,
+  /** Tempo para a base se recompor depois de vencida. */
+  restSeconds: 600,
+} as const;
+
+export function botPower(level: number): number {
+  const n = level - 1;
+  return BOT_RULES.powerBase + n * BOT_RULES.powerLinear + n * n * BOT_RULES.powerCurve;
+}
+
+/** Força do exército: só as tropas contam num ataque. */
+export function armyPower(troops: Partial<Record<TroopType, number>> | undefined): number {
+  return (Object.keys(TROOP_SPECS) as TroopType[]).reduce(
+    (sum, type) => sum + (troops?.[type] ?? 0) * TROOP_SPECS[type].power,
+    0
+  );
+}
+
+export function attackPlan(level: number, x: number, z: number) {
+  const travelSeconds = Math.round(
+    GATHER_RULES.travelBaseSeconds + Math.hypot(x, z) / GATHER_RULES.travelStudsPerSecond
+  );
+  const workSeconds = BOT_RULES.battleBaseSeconds + level * BOT_RULES.battlePerLevelSeconds;
+  return {
+    power: botPower(level),
+    gold: BOT_RULES.goldPerLevel * level,
+    food: BOT_RULES.foodPerLevel * level,
+    travelSeconds,
+    workSeconds,
+    totalSeconds: travelSeconds * 2 + workSeconds,
+  };
+}
+
 export interface GatherMarch {
   placeId: string;
-  kind: GatherKind;
+  kind: MarchKind;
   level: number;
+  /** Carga da coleta; num ataque, o Ouro do saque. */
   amount: number;
+  /** Comida do saque (só em ataque). */
+  food?: number;
   /** Momentos em milissegundos: saída, chegada no lugar, saída do lugar e volta ao reino. */
   startedAt: number;
   arriveAt: number;
@@ -45,6 +95,10 @@ export interface GatherSpot {
 
 export function isGatherKind(kind: unknown): kind is GatherKind {
   return kind === 'roca' || kind === 'garimpo';
+}
+
+export function isMarchKind(kind: unknown): kind is MarchKind {
+  return kind === 'bot' || isGatherKind(kind);
 }
 
 export function gatherResource(kind: GatherKind): GatherResource {
@@ -123,6 +177,49 @@ export function startGathering(
   };
 }
 
+export function startAttack(
+  state: KingdomState,
+  spot: GatherSpot,
+  nowMs: number
+): { ok: boolean; state: KingdomState; message: string } {
+  const fail = (message: string) => ({ ok: false, state, message });
+  if (spot.kind !== 'bot') return fail('Só dá para atacar uma base Bot.');
+  const marches = state.marches ?? [];
+  if (marches.some((m) => m.kind === 'bot')) return fail('Seu exército já está em um ataque.');
+  const teams = maxGatherTeams(state.plots.centro?.level ?? 1);
+  if (marches.length >= teams) return fail('Todas as equipes estão fora. Espere uma voltar.');
+  if ((state.restingNodes?.[spot.id] ?? 0) > nowMs) return fail('Esta base ainda está se recompondo.');
+
+  const plan = attackPlan(spot.level, spot.x, spot.z);
+  const power = armyPower(state.troops);
+  if (power < plan.power) {
+    return fail(`Força insuficiente: ${power} de ${plan.power}. Treine mais tropas.`);
+  }
+  const arriveAt = nowMs + plan.travelSeconds * 1000;
+  const leaveAt = arriveAt + plan.workSeconds * 1000;
+  const march: GatherMarch = {
+    placeId: spot.id,
+    kind: 'bot',
+    level: spot.level,
+    amount: plan.gold,
+    food: plan.food,
+    startedAt: nowMs,
+    arriveAt,
+    leaveAt,
+    returnAt: leaveAt + plan.travelSeconds * 1000,
+  };
+  return {
+    ok: true,
+    state: { ...state, marches: [...marches, march] },
+    message: 'Exército a caminho.',
+  };
+}
+
+/** Manda a equipe certa para o lugar: coleta ou ataque. */
+export function startMarch(state: KingdomState, spot: GatherSpot, nowMs: number) {
+  return spot.kind === 'bot' ? startAttack(state, spot, nowMs) : startGathering(state, spot, nowMs);
+}
+
 /** Entrega a carga das equipes que já voltaram (também vale para quem ficou fora do jogo). */
 export function finishGathering(
   state: KingdomState,
@@ -140,10 +237,17 @@ export function finishGathering(
     if (until > nowMs) restingNodes[id] = until;
   }
   for (const march of back) {
-    if (gatherResource(march.kind) === 'gold') gold += march.amount;
-    else food += march.amount;
-    messages.push(`Equipe de volta: +${march.amount} ${resourceLabel(march.kind)}.`);
-    const restUntil = march.returnAt + GATHER_RULES.restSeconds * 1000;
+    if (march.kind === 'bot') {
+      gold += march.amount;
+      food += march.food ?? 0;
+      messages.push(`Vitória! Saque: +${march.amount} Ouro e +${march.food ?? 0} Comida.`);
+    } else {
+      if (gatherResource(march.kind) === 'gold') gold += march.amount;
+      else food += march.amount;
+      messages.push(`Equipe de volta: +${march.amount} ${resourceLabel(march.kind)}.`);
+    }
+    const rest = march.kind === 'bot' ? BOT_RULES.restSeconds : GATHER_RULES.restSeconds;
+    const restUntil = march.returnAt + rest * 1000;
     if (restUntil > nowMs) restingNodes[march.placeId] = restUntil;
   }
   return {
@@ -169,13 +273,19 @@ export function sanitizeGathering(
   const marches: GatherMarch[] = [];
   for (const raw of Array.isArray(rawMarches) ? rawMarches.slice(0, 3) : []) {
     const m = raw as Partial<GatherMarch> | null;
-    if (!m || typeof m.placeId !== 'string' || !isGatherKind(m.kind)) continue;
+    if (!m || typeof m.placeId !== 'string' || !isMarchKind(m.kind)) continue;
     if (![m.level, m.amount, m.startedAt, m.arriveAt, m.leaveAt, m.returnAt].every(num)) continue;
     marches.push({
       placeId: m.placeId,
       kind: m.kind,
       level: m.level!,
-      amount: Math.min(Math.floor(m.amount!), GATHER_RULES.perLevel[m.kind] * 25),
+      amount: Math.min(
+        Math.floor(m.amount!),
+        (m.kind === 'bot' ? BOT_RULES.goldPerLevel : GATHER_RULES.perLevel[m.kind]) * 25
+      ),
+      ...(m.kind === 'bot' && num(m.food)
+        ? { food: Math.min(Math.floor(m.food), BOT_RULES.foodPerLevel * 25) }
+        : {}),
       startedAt: m.startedAt!,
       arriveAt: m.arriveAt!,
       leaveAt: m.leaveAt!,
