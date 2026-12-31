@@ -49,6 +49,10 @@ jobs:
       - name: Testes
         run: bun run test
 
+      # Um script com erro de sintaxe não pode chegar aos jogadores
+      - name: Luau do Roblox
+        uses: ./.github/actions/luau
+
       - name: Gerar o jogo e enviar para o Roblox
         env:
           ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}

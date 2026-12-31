@@ -548,6 +548,7 @@ test('Roblox export renames Casa to Abrigo 1–4 and includes cutaway interiors,
 function analyzeLuauScopes(src: string) {
   type Tok = { t: string; v: string; line: number };
   const toks: Tok[] = [];
+  const brokenStrings: string[] = [];
   let i = 0;
   let line = 1;
   while (i < src.length) {
@@ -577,7 +578,11 @@ function analyzeLuauScopes(src: string) {
       i++;
       while (i < src.length) {
         if (src[i] === '\\') { if (src[i + 1] === '\n') line++; i += 2; continue; }
-        if (src[i] === '\n') line++;
+        // Quebra de linha crua dentro de aspas é "Malformed string" no Roblox
+        if (src[i] === '\n') {
+          brokenStrings.push(`Malformed string at L${line}`);
+          line++;
+        }
         if (src[i] === q) { i++; break; }
         i++;
       }
@@ -641,7 +646,7 @@ function analyzeLuauScopes(src: string) {
   type FnScope = { name: string; line: number; cur: number; max: number; peakLine: number; peakVar: string; frames: Frame[] };
   const fns: FnScope[] = [{ name: '<chunk>', line: 1, cur: 0, max: 0, peakLine: 1, peakVar: '', frames: [{ kind: 'chunk', locals: new Set() }] }];
   const completed: FnScope[] = [];
-  const errors: string[] = [];
+  const errors: string[] = [...brokenStrings];
   const undefs: string[] = [];
   const seenUndefs = new Set<string>();
 

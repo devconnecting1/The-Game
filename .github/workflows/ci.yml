@@ -34,6 +34,9 @@ jobs:
       - name: Testes
         run: bun run test
 
+      - name: Luau do Roblox
+        uses: ./.github/actions/luau
+
       - name: Lint
         run: bun run lint
 
