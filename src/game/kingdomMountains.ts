@@ -72,6 +72,43 @@ function localFrame(x: number, z: number, yaw: number) {
 
 type Point = [number, number];
 
+/** Pegada da montanha no chão. Nada dela passa daqui: árvores e pedras nascem logo fora. */
+interface Footprint {
+  x: number;
+  z: number;
+  sx: number;
+  sz: number;
+  yaw: number;
+}
+
+/** Coordenadas de um ponto (ou direção) vistas de dentro da pegada. */
+function toFoot(f: Footprint, dx: number, dz: number): Point {
+  const c = Math.cos(f.yaw);
+  const s = Math.sin(f.yaw);
+  return [dx * c - dz * s, dx * s + dz * c];
+}
+
+/** Traz um ponto para dentro da pegada, deixando uma folga `r`. */
+function clampToFoot(f: Footprint, px: number, pz: number, r: number): Point {
+  const [u, v] = toFoot(f, px - f.x, pz - f.z);
+  const hu = Math.max(0, f.sx / 2 - r);
+  const hv = Math.max(0, f.sz / 2 - r);
+  return localFrame(f.x, f.z, f.yaw)(Math.min(hu, Math.max(-hu, u)), Math.min(hv, Math.max(-hv, v)));
+}
+
+/** Quanto dá para andar de `p` na direção `n` sem sair da pegada. */
+function roomInFoot(f: Footprint, p: Point, n: Point): number {
+  const at = toFoot(f, p[0] - f.x, p[1] - f.z);
+  const dir = toFoot(f, n[0], n[1]);
+  const half = [f.sx / 2, f.sz / 2];
+  let room = Infinity;
+  for (let i = 0; i < 2; i++) {
+    if (Math.abs(at[i]) > half[i]) return 0;
+    if (Math.abs(dir[i]) > 1e-6) room = Math.min(room, (Math.sign(dir[i]) * half[i] - at[i]) / dir[i]);
+  }
+  return room;
+}
+
 /**
  * Canto triangular deitado: uma rampa virada de lado. `d` é o ângulo reto e
  * `a` e `c` são as outras duas pontas, todas no plano do chão.
@@ -163,16 +200,31 @@ function addButtress(
   o: Outline,
   side: number,
   height: number,
-  color: RGB
+  color: RGB,
+  foot?: Footprint
 ): void {
   const [fl, fr] = o.cuts;
   const front = side % 4 === 0;
   const backSide = side % 4 === 2;
   const along = front || backSide;
   const length = (along ? o.hw * 2 - fl - fr : o.hd * 2 - o.front - o.back) * 0.8;
-  const depth = Math.min(o.hw, o.hd) * 0.55;
-  const u = along ? (fl - fr) / 2 : (side % 4 === 1 ? -1 : 1) * (o.hw + depth / 2);
-  const v = along ? (front ? -1 : 1) * (o.hd + depth / 2) : (o.front - o.back) / 2;
+  const sign = along ? (front ? -1 : 1) : side % 4 === 1 ? -1 : 1;
+  const cu = along ? (fl - fr) / 2 : sign * o.hw;
+  const cv = along ? sign * o.hd : (o.front - o.back) / 2;
+  let depth = Math.min(o.hw, o.hd) * 0.55;
+  if (foot) {
+    // as duas pontas do lado precisam caber na pegada
+    const at = localFrame(x, z, yaw);
+    const [ox, oz] = at(cu, cv);
+    const [nx, nz] = at(cu + (along ? 0 : sign), cv + (along ? sign : 0));
+    for (const t of [-0.5, 0.5]) {
+      const corner = at(cu + (along ? length * t : 0), cv + (along ? 0 : length * t));
+      depth = Math.min(depth, roomInFoot(foot, corner, [nx - ox, nz - oz]));
+    }
+    if (depth < 1.5) return;
+  }
+  const u = along ? cu : cu + (sign * depth) / 2;
+  const v = along ? cv + (sign * depth) / 2 : cv;
   // o lado alto da rampa fica encostado na rocha
   const turn = front ? 0 : backSide ? Math.PI : side % 4 === 1 ? Math.PI / 2 : -Math.PI / 2;
   const [px, pz] = localFrame(x, z, yaw)(u, v);
@@ -195,7 +247,8 @@ function addCrag(
   yaw: number,
   side: RGB,
   t: RockTones,
-  detailed = true
+  detailed = true,
+  foot?: Footprint
 ): void {
   const seed = Math.round(x * 31 + z * 17);
   const k = haze(x, z);
@@ -210,7 +263,7 @@ function addCrag(
   const first = Math.floor(hash2(seed, 7, 509) * 4);
   for (let i = 0; i < 2; i++) {
     const height = (top - MTN_BASE_Y) * (0.5 + hash2(seed, 8 + i, 509) * 0.42);
-    addButtress(b, `${name}Facet`, x, z, yaw, o, first + i * (seed % 2 ? 1 : 2), height, fade(t.sideAlt, k));
+    addButtress(b, `${name}Facet`, x, z, yaw, o, first + i * (seed % 2 ? 1 : 2), height, fade(t.sideAlt, k), foot);
   }
 }
 
@@ -288,7 +341,7 @@ const LAYOUTS: Record<MassifKind, Block[]> = {
   ],
   crags: [
     [-0.15, -0.03, 0.56, 0.78, 0.9, 0.25],
-    [0.18, 0.07, 0.52, 0.64, 0.56, -0.35],
+    [0.14, 0.06, 0.52, 0.62, 0.56, -0.35],
   ],
 };
 
@@ -304,12 +357,14 @@ export function addMassif(
   const at = localFrame(x, z, yaw);
   const seed = Math.round(x * 13 + z * 7);
 
+  const foot: Footprint = { x, z, sx, sz, yaw };
+
   LAYOUTS[kind].forEach(([u, v, w, d, h, turn], i) => {
     const [cx, cz] = at(sx * u, sz * v);
     const vary = 0.82 + hash2(seed, i, 17) * 0.36;
     const top = sy * h * vary * 0.76;
     const name = `${prefix}${i === 0 ? 'Base' : 'Mid'}`;
-    addCrag(b, name, cx, cz, sx * w, sz * d, top, yaw + turn, i % 2 ? t.sideAlt : t.side, t);
+    addCrag(b, name, cx, cz, sx * w, sz * d, top, yaw + turn, i % 2 ? t.sideAlt : t.side, t, true, foot);
     // Um ou outro topo tem pinheiros, para quebrar a repetição
     if (i === 0 && tone % 3 === 1) {
       const gap = Math.min(sx, sz) * 0.09;
@@ -318,20 +373,18 @@ export function addMassif(
     }
   });
 
-  addFoot(b, prefix, x, z, sx, sz, t, seed);
+  addFoot(b, prefix, foot, t, seed);
 }
 
 /** Pedras caídas e pinheiros no pé, do lado que olha para o vale. */
 function addFoot(
   b: PartBuilder,
   prefix: string,
-  x: number,
-  z: number,
-  sx: number,
-  sz: number,
+  foot: Footprint,
   t: RockTones,
   seed: number
 ): void {
+  const { x, z, sx, sz } = foot;
   const dx = 7.5 - x;
   const dz = 50 - z;
   const len = Math.hypot(dx, dz) || 1;
@@ -341,15 +394,18 @@ function addFoot(
     z + (dz / len) * reach * out + (dx / len) * reach * side,
   ];
   for (let i = 0; i < 4; i++) {
-    const [px, pz] = place(-0.7 + i * 0.46 + (hash2(seed, i, 41) - 0.5) * 0.2, 0.92 + hash2(seed, i, 43) * 0.2);
     const size = Math.min(sx, sz) * (0.07 + hash2(seed, i, 47) * 0.11);
+    const spot = place(-0.7 + i * 0.46 + (hash2(seed, i, 41) - 0.5) * 0.2, 0.92 + hash2(seed, i, 43) * 0.2);
+    const [px, pz] = clampToFoot(foot, spot[0], spot[1], size * 0.75);
     const ground = isOnHighland(px, pz) ? HIGHLAND_TOP : 0;
     addBoulder(b, `${prefix}Rock`, px, ground, pz, size, seed + i, fade(i % 2 ? t.bevel : t.top, haze(px, pz)));
   }
   for (let i = 0; i < 2; i++) {
-    const [px, pz] = place(-0.35 + i * 0.6, 1.02 + hash2(seed, i, 53) * 0.14);
+    const scale = 0.75 + hash2(seed, i, 59) * 0.35;
+    const spot = place(-0.35 + i * 0.6, 1.02 + hash2(seed, i, 53) * 0.14);
+    const [px, pz] = clampToFoot(foot, spot[0], spot[1], 4 * scale);
     const ground = isOnHighland(px, pz) ? HIGHLAND_TOP : 0;
-    addRockPine(b, `${prefix}Tree`, px, ground, pz, 0.75 + hash2(seed, i, 59) * 0.35, seed + i);
+    addRockPine(b, `${prefix}Tree`, px, ground, pz, scale, seed + i);
   }
 }
 
@@ -479,7 +535,7 @@ export function addHighlands(b: PartBuilder): void {
     const [ox, oz] = [x + sx * 0.16, z - sz * 0.13];
     addCrag(b, 'BackRidge', x, z, sx * 0.76, sz * 0.7, sy * 0.66, yaw, t.side, t, bevel);
     addCrag(b, 'BackRidge', ox, oz, sx * 0.46, sz * 0.48, sy * 0.9 + HIGHLAND_TOP, yaw + 0.75, t.sideAlt, t, bevel);
-    if (bevel) addFoot(b, 'BackRidge', x, z, sx, sz, t, Math.round(x * 13 + z * 7));
+    if (bevel) addFoot(b, 'BackRidge', { x, z, sx, sz, yaw }, t, Math.round(x * 13 + z * 7));
   }
 
   // Mata distante: uma bola por copa, barata para celular
