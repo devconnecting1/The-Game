@@ -113,13 +113,15 @@ As que o teste de paridade conhece estão em `KNOWN_DIFFERENCES`
 1. **Three.js (a única coisa que se roda na sessão):** renderize a cena para ver peças, posições,
    tamanhos e cores, e mande as imagens. Isso **não** confere o Luau, as telas, a luz do Roblox
    nem o toque.
-2. **Pull request:** o workflow **Testes** roda testes (com a paridade), lint, build e gera o
-   `.rbxlx` sem publicar. O check que resume é o `ci-ok`.
+2. **Pull request:** o workflow **Testes** roda testes (com a paridade), compila o Luau, roda
+   lint e build e gera o `.rbxlx` sem publicar. O check que resume é o `ci-ok`.
 3. **Studio:** em **Publicar no Roblox**, escolha a branch e **Saved**, abra o lugar no Studio,
    aperte Play e olhe o Output (mensagens `[Kingshot]`). Só o dono publica ou manda publicar.
 
-**O Luau nunca é executado no CI.** Ele é texto dentro do TypeScript: erro de sintaxe ou de
-lógica só aparece no Studio. Cuidado também com `${` e barras invertidas dentro desses textos.
+**O CI compila o Luau, mas não o executa.** Ele é texto dentro do TypeScript:
+`scripts/check-luau.ts` pega erro de sintaxe (no PR e antes de publicar); erro de lógica só
+aparece no Studio. Cuidado com `${` e barras invertidas dentro desses textos: um `\n` do Luau
+se escreve `\\n` no TypeScript.
 Os testes de `rbxlxBuilder.test.ts` procuram trechos exatos do Luau. Pelo histórico, o topo do cliente está perto do limite de variáveis
 locais do Luau: ponha código novo dentro de `do ... end`.
 

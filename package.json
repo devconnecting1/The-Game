@@ -14,7 +14,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "tsx --test src/game/*.test.ts",
-    "publish:roblox": "tsx scripts/publish-roblox.ts"
+    "publish:roblox": "tsx scripts/publish-roblox.ts",
+    "check:luau": "tsx scripts/check-luau.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

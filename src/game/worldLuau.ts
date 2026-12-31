@@ -766,7 +766,7 @@ local function attackText(place)
 	local rules, travel = DATA.ataque, DATA.coleta
 	local way = math.floor(travel.viagemBase + math.sqrt(place.x * place.x + place.z * place.z) / travel.velocidade + 0.5)
 	local total = way * 2 + rules.base + place.level * rules.porNivelSegundos
-	return string.format("Força deles %d · sua %d\nSaque: %d Ouro e %d Comida · %s",
+	return string.format("Força deles %d · sua %d\\nSaque: %d Ouro e %d Comida · %s",
 		rules.forca[place.level], player:GetAttribute("ForcaTropas") or 0,
 		rules.ouro * place.level, rules.comida * place.level, clockText(total))
 end
