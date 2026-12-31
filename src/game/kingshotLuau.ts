@@ -1532,14 +1532,14 @@ local INITIAL_CLOCK_TIME = 13.4
 local HOURS_PER_SECOND = 24 / DAY_NIGHT_CYCLE_SECONDS
 
 local SKY_KEYS = {
-	{ h = 0.0,  br = 2.1, amb = Color3.fromRGB(134, 150, 200),    outAmb = Color3.fromRGB(166, 186, 236),   atm = Color3.fromRGB(112, 140, 198),    decay = Color3.fromRGB(72, 96, 154),   dens = 0.15, env = 0.5, spec = 0.22, soft = 0.56, exp = 0.3,  haze = 0.6, glare = 0.00, sr = 0.00, ccCon = 0.07, ccSat = 0.16, ccTint = Color3.fromRGB(228, 236, 255), topShift = Color3.fromRGB(170, 198, 255), botShift = Color3.fromRGB(118, 136, 188) },
-	{ h = 5.0,  br = 1.95, amb = Color3.fromRGB(138, 132, 168),    outAmb = Color3.fromRGB(170, 160, 204),   atm = Color3.fromRGB(146, 128, 170),   decay = Color3.fromRGB(80, 80, 118),   dens = 0.17, env = 0.52, spec = 0.25, soft = 0.48, exp = 0.2,  haze = 1.05, glare = 0.08, sr = 0.02, ccCon = 0.09, ccSat = 0.22,  ccTint = Color3.fromRGB(238, 228, 238), topShift = Color3.fromRGB(212, 178, 176), botShift = Color3.fromRGB(82, 86, 118) },
-	{ h = 6.4,  br = 2.1, amb = Color3.fromRGB(124, 114, 108), outAmb = Color3.fromRGB(156, 134, 116), atm = Color3.fromRGB(255, 180, 130), decay = Color3.fromRGB(190, 140, 112),dens = 0.18, env = 0.72, spec = 0.32, soft = 0.38, exp = -0.02, haze = 1.15, glare = 0.3, sr = 0.16, ccCon = 0.13, ccSat = 0.28,  ccTint = Color3.fromRGB(255, 236, 214), topShift = Color3.fromRGB(255, 204, 150), botShift = Color3.fromRGB(156, 152, 168) },
-	{ h = 9.0,  br = 2.45, amb = Color3.fromRGB(126, 148, 170), outAmb = Color3.fromRGB(148, 168, 186), atm = Color3.fromRGB(200, 228, 240), decay = Color3.fromRGB(142, 188, 224),dens = 0.15, env = 0.84, spec = 0.34, soft = 0.28, exp = -0.05, haze = 0.72, glare = 0.08, sr = 0.06, ccCon = 0.12, ccSat = 0.26,  ccTint = Color3.fromRGB(255, 248, 232), topShift = Color3.fromRGB(255, 238, 206), botShift = Color3.fromRGB(178, 198, 218) },
-	{ h = 13.4, br = 2.6, amb = Color3.fromRGB(126, 148, 170), outAmb = Color3.fromRGB(152, 172, 190), atm = Color3.fromRGB(200, 228, 240), decay = Color3.fromRGB(142, 188, 224),dens = 0.14, env = 0.88, spec = 0.32, soft = 0.26, exp = -0.06, haze = 0.65, glare = 0.06, sr = 0.05, ccCon = 0.12, ccSat = 0.26,  ccTint = Color3.fromRGB(255, 249, 236), topShift = Color3.fromRGB(252, 244, 224), botShift = Color3.fromRGB(182, 200, 220) },
-	{ h = 17.5, br = 2.15, amb = Color3.fromRGB(128, 104, 102), outAmb = Color3.fromRGB(158, 118, 102), atm = Color3.fromRGB(255, 140, 92), decay = Color3.fromRGB(168, 112, 108),dens = 0.19, env = 0.68, spec = 0.34, soft = 0.42, exp = -0.02, haze = 1.15, glare = 0.34, sr = 0.18, ccCon = 0.13, ccSat = 0.3,  ccTint = Color3.fromRGB(255, 226, 200), topShift = Color3.fromRGB(255, 180, 118), botShift = Color3.fromRGB(150, 116, 160) },
+	{ h = 0.0,  br = 2.1, amb = Color3.fromRGB(146, 152, 182),    outAmb = Color3.fromRGB(180, 189, 221),   atm = Color3.fromRGB(112, 140, 198),    decay = Color3.fromRGB(72, 96, 154),   dens = 0.15, env = 0.5, spec = 0.22, soft = 0.56, exp = 0.3,  haze = 0.6, glare = 0.00, sr = 0.00, ccCon = 0.07, ccSat = 0.16, ccTint = Color3.fromRGB(228, 236, 255), topShift = Color3.fromRGB(170, 198, 255), botShift = Color3.fromRGB(134, 140, 166) },
+	{ h = 5.0,  br = 2.05, amb = Color3.fromRGB(154, 142, 150),    outAmb = Color3.fromRGB(188, 172, 178),   atm = Color3.fromRGB(178, 150, 150),   decay = Color3.fromRGB(122, 102, 108),   dens = 0.17, env = 0.52, spec = 0.25, soft = 0.48, exp = 0.2,  haze = 1.05, glare = 0.08, sr = 0.02, ccCon = 0.09, ccSat = 0.22,  ccTint = Color3.fromRGB(238, 228, 238), topShift = Color3.fromRGB(212, 178, 176), botShift = Color3.fromRGB(150, 134, 132) },
+	{ h = 6.4,  br = 1.85, amb = Color3.fromRGB(142, 132, 126), outAmb = Color3.fromRGB(178, 160, 144), atm = Color3.fromRGB(255, 180, 130), decay = Color3.fromRGB(190, 140, 112),dens = 0.18, env = 0.56, spec = 0.32, soft = 0.38, exp = -0.12, haze = 1.15, glare = 0.3, sr = 0.16, ccCon = 0.13, ccSat = 0.16,  ccTint = Color3.fromRGB(255, 236, 214), topShift = Color3.fromRGB(255, 204, 150), botShift = Color3.fromRGB(178, 164, 156) },
+	{ h = 9.0,  br = 1.8, amb = Color3.fromRGB(112, 120, 130), outAmb = Color3.fromRGB(130, 138, 148), atm = Color3.fromRGB(200, 228, 240), decay = Color3.fromRGB(142, 188, 224),dens = 0.15, env = 0.6, spec = 0.34, soft = 0.28, exp = -0.17, haze = 0.72, glare = 0.03, sr = 0.06, ccCon = 0.08, ccSat = 0.1,  ccTint = Color3.fromRGB(255, 248, 232), topShift = Color3.fromRGB(255, 238, 206), botShift = Color3.fromRGB(170, 172, 174) },
+	{ h = 13.4, br = 1.85, amb = Color3.fromRGB(112, 120, 130), outAmb = Color3.fromRGB(132, 140, 148), atm = Color3.fromRGB(200, 228, 240), decay = Color3.fromRGB(142, 188, 224),dens = 0.14, env = 0.6, spec = 0.32, soft = 0.26, exp = -0.18, haze = 0.65, glare = 0.02, sr = 0.05, ccCon = 0.08, ccSat = 0.1,  ccTint = Color3.fromRGB(255, 249, 236), topShift = Color3.fromRGB(232, 228, 218), botShift = Color3.fromRGB(170, 174, 176) },
+	{ h = 17.5, br = 1.9, amb = Color3.fromRGB(128, 104, 102), outAmb = Color3.fromRGB(158, 118, 102), atm = Color3.fromRGB(255, 140, 92), decay = Color3.fromRGB(168, 112, 108),dens = 0.19, env = 0.56, spec = 0.34, soft = 0.42, exp = -0.1, haze = 1.15, glare = 0.34, sr = 0.18, ccCon = 0.13, ccSat = 0.18,  ccTint = Color3.fromRGB(255, 226, 200), topShift = Color3.fromRGB(255, 180, 118), botShift = Color3.fromRGB(150, 116, 160) },
 	{ h = 19.2, br = 1.95, amb = Color3.fromRGB(134, 128, 178),    outAmb = Color3.fromRGB(166, 158, 218),   atm = Color3.fromRGB(138, 112, 166),    decay = Color3.fromRGB(68, 76, 122),   dens = 0.17, env = 0.46, spec = 0.24, soft = 0.52, exp = 0.24,  haze = 0.98, glare = 0.04, sr = 0.01, ccCon = 0.08, ccSat = 0.22,  ccTint = Color3.fromRGB(228, 226, 244), topShift = Color3.fromRGB(172, 168, 208), botShift = Color3.fromRGB(60, 68, 98) },
-	{ h = 24.0, br = 2.1, amb = Color3.fromRGB(134, 150, 200),    outAmb = Color3.fromRGB(166, 186, 236),   atm = Color3.fromRGB(112, 140, 198),    decay = Color3.fromRGB(72, 96, 154),   dens = 0.15, env = 0.5, spec = 0.22, soft = 0.56, exp = 0.3,  haze = 0.6, glare = 0.00, sr = 0.00, ccCon = 0.07, ccSat = 0.16, ccTint = Color3.fromRGB(228, 236, 255), topShift = Color3.fromRGB(170, 198, 255), botShift = Color3.fromRGB(118, 136, 188) },
+	{ h = 24.0, br = 2.1, amb = Color3.fromRGB(146, 152, 182),    outAmb = Color3.fromRGB(180, 189, 221),   atm = Color3.fromRGB(112, 140, 198),    decay = Color3.fromRGB(72, 96, 154),   dens = 0.15, env = 0.5, spec = 0.22, soft = 0.56, exp = 0.3,  haze = 0.6, glare = 0.00, sr = 0.00, ccCon = 0.07, ccSat = 0.16, ccTint = Color3.fromRGB(228, 236, 255), topShift = Color3.fromRGB(170, 198, 255), botShift = Color3.fromRGB(134, 140, 166) },
 }
 
 local function smoothstep(t)
@@ -2770,7 +2770,8 @@ spawnPrefabParts = function(parent, list)
 			cf = cf * CFrame.Angles(0, 0, rot[3]) * CFrame.Angles(0, rot[2], 0) * CFrame.Angles(rot[1], 0, 0)
 		end
 		p.CFrame = cf
-		p.Color = Color3.new(row[8], row[9], row[10])
+		local rgb = row.t and PREFABS._themes[PREFABS._tier][row.t]
+		p.Color = rgb and Color3.new(rgb[1], rgb[2], rgb[3]) or Color3.new(row[8], row[9], row[10])
 		p.Material = row[11] == 1 and Enum.Material.Neon or Enum.Material.SmoothPlastic
 		p.CanCollide = row[12] == 1
 		p.CanTouch = false
@@ -2788,7 +2789,8 @@ spawnPrefabParts = function(parent, list)
 end
 
 local function clonePrefabFolder(folderName, prefabKey)
-	local tpl = prefabTemplateCache[prefabKey]
+	local cacheKey = prefabKey .. "@" .. PREFABS._tier
+	local tpl = prefabTemplateCache[cacheKey]
 	if not tpl then
 		tpl = Instance.new("Model")
 		tpl.Name = prefabKey
@@ -2802,7 +2804,7 @@ local function clonePrefabFolder(folderName, prefabKey)
 		outline.OutlineTransparency = 0.1
 		outline.DepthMode = Enum.HighlightDepthMode.Occluded
 		outline.Parent = tpl
-		prefabTemplateCache[prefabKey] = tpl
+		prefabTemplateCache[cacheKey] = tpl
 	end
 	local clone = tpl:Clone()
 	clone.Name = folderName
@@ -2840,10 +2842,11 @@ rebuildLocalPlot = function(plotId, st)
 	local def = PLOT_DEFS[plotId]
 	if not def then return end
 	local key = computePlotPrefabKey(plotId, def, st)
-	if localPlotVisualKeys[plotId] == key and localPlotsFolder:FindFirstChild("Plot_" .. plotId) then
+	local visualKey = key .. "@" .. PREFABS._tier
+	if localPlotVisualKeys[plotId] == visualKey and localPlotsFolder:FindFirstChild("Plot_" .. plotId) then
 		return
 	end
-	localPlotVisualKeys[plotId] = key
+	localPlotVisualKeys[plotId] = visualKey
 	local existing = localPlotsFolder:FindFirstChild("Plot_" .. plotId)
 	if existing then
 		cleanupFolderRefs(existing)
@@ -5228,6 +5231,7 @@ addBorderStroke(visitBackBtn, Color3.fromRGB(74, 84, 34), 1.2, 0.1)
 stripTextOutline(visitBackBtn)
 
 local function applyRenderedKingdom(plots, keepLv)
+	PREFABS._tier = math.clamp(getVisualTier(keepLv or 1), 1, 5)
 	if plots then
 		for id, st in pairs(plots) do
 			rebuildLocalPlot(id, st)
@@ -7024,6 +7028,7 @@ remotes.SyncState.OnClientEvent:Connect(function(plots, troops, wallTier, maxBui
 		if not visitingSnapshot then
 			localPlotState = plots
 			latestKeepLv = ownKeepLv
+			PREFABS._tier = math.clamp(getVisualTier(ownKeepLv or 1), 1, 5)
 			for id, st in pairs(plots) do
 				local okPlot, errPlot = xpcall(function()
 					rebuildLocalPlot(id, st)

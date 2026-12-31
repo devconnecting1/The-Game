@@ -58,6 +58,12 @@ Cuidados:
   reino inicial, que só tem a cerca.
 - Forma nova (além de bloco, `wedge`, `cylinder`, `ball`) precisa ser ensinada à web, ao
   `.rbxlx`, aos prefabs e ao Mundo.
+- Cor de telhado e bandeira: muda pelo nível do **Castelo** (`castleTheme.ts`). Telhado novo
+  precisa de um nome que `themeRole` reconheça e das cores de telhado do `KPAL`. No Roblox a
+  linha do prefab leva `t=N` e o cliente pinta com `_themes[_tier]`.
+- Espaço próprio: árvore, pedra e planta que atravessam algo fixo são retiradas na montagem
+  (`overlap.ts`). Objeto de várias peças deve ser criado dentro de `b.group(...)`. Muralha e
+  montanha não se atravessam; `overlap.test.ts` acusa no PR.
 
 ### 2. Copiado à mão: mude os dois lados
 

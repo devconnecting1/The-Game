@@ -1,7 +1,19 @@
 import { CLOUD_CLUSTERS, cloudPuffs, computeCloudOpacity, REGION_STREET_LAMPS } from './dayNightCycle';
-import { addHighlands, addMassif, backRidgeMassifs, HIGHLAND_TOP, isOnHighland, type Massif, type MassifKind } from './kingdomMountains';
-import { addRoadSign, addVillageProps, villagePropFootprints } from './kingdomVillageProps';
-import { hash2, KPAL, type PartBuilder, type RGB } from './sceneTypes';
+import { addFrontierWall } from './kingdomBuildingsSpec';
+import {
+  addHighlands,
+  addValleyMountains,
+  backRidgeMassifs,
+  EAST_MTNS,
+  HIGHLAND_TOP,
+  isOnHighland,
+  NORTH_MTNS,
+  VALLEY_EDGE,
+  WEST_MTNS,
+} from './kingdomMountains';
+import { findClippingParts } from './overlap';
+import { addRoadSign, addVillageProps, FARM_FIELDS, villagePropFootprints } from './kingdomVillageProps';
+import { hash2, KPAL, PartBuilder, type RGB, type ScenePartSpec } from './sceneTypes';
 
 interface RoadTrim {
   curb: number;
@@ -346,45 +358,53 @@ export function addPineTree(
   baseY = 0,
   yaw = 0
 ): void {
-  const s = scale;
-  addRound(b, 'PineRoot', x, baseY, z, 1.9 * s, 0.7 * s, KPAL.trunkDark, 'cylinder');
-  addRound(b, 'PineTrunk', x, baseY + 0.4 * s, z, 1.2 * s, 3.6 * s, KPAL.trunkMid, 'cylinder');
-  addPineTier(b, x, z, ['PineT1', baseY + 2.8 * s, 7.4 * s, 4.6 * s, KPAL.pineDark], yaw);
-  addPineTier(b, x, z, ['PineT2', baseY + 5.4 * s, 5.8 * s, 4.2 * s, KPAL.pineMid], yaw + 0.78);
-  addPineTier(b, x, z, ['PineT3', baseY + 8.0 * s, 4.0 * s, 3.8 * s, KPAL.pineLight], yaw);
+  b.group(() => {
+    const s = scale;
+    addRound(b, 'PineRoot', x, baseY, z, 1.9 * s, 0.7 * s, KPAL.trunkDark, 'cylinder');
+    addRound(b, 'PineTrunk', x, baseY + 0.4 * s, z, 1.2 * s, 3.6 * s, KPAL.trunkMid, 'cylinder');
+    addPineTier(b, x, z, ['PineT1', baseY + 2.8 * s, 7.4 * s, 4.6 * s, KPAL.pineDark], yaw);
+    addPineTier(b, x, z, ['PineT2', baseY + 5.4 * s, 5.8 * s, 4.2 * s, KPAL.pineMid], yaw + 0.78);
+    addPineTier(b, x, z, ['PineT3', baseY + 8.0 * s, 4.0 * s, 3.8 * s, KPAL.pineLight], yaw);
+  });
 }
 
 /** Carvalho de copa redonda. */
 function addOakTree(b: PartBuilder, x: number, z: number, scale = 1, baseY = 0, yaw = 0): void {
-  const s = scale;
-  const lx = (ox: number, oz: number) => x + ox * Math.cos(yaw) + oz * Math.sin(yaw);
-  const lz = (ox: number, oz: number) => z - ox * Math.sin(yaw) + oz * Math.cos(yaw);
-  addRound(b, 'OakRoot', x, baseY, z, 2.2 * s, 0.8 * s, KPAL.trunkDark, 'cylinder');
-  addRound(b, 'OakTrunk', x, baseY + 0.5 * s, z, 1.4 * s, 4.6 * s, KPAL.trunkMid, 'cylinder');
-  addRound(b, 'OakCanopyMain', x, baseY + 3.8 * s, z, 6.2 * s, 6.2 * s, KPAL.oakCanopyMid);
-  addRound(b, 'OakCanopyTop', lx(0.5 * s, -0.4 * s), baseY + 7.2 * s, lz(0.5 * s, -0.4 * s), 4.0 * s, 4.0 * s, KPAL.oakCanopyLight);
-  addRound(b, 'OakLobeA', lx(-2.1 * s, 1.1 * s), baseY + 3.6 * s, lz(-2.1 * s, 1.1 * s), 4.0 * s, 4.0 * s, KPAL.oakCanopyDark);
-  addRound(b, 'OakLobeB', lx(2.0 * s, 1.0 * s), baseY + 4.4 * s, lz(2.0 * s, 1.0 * s), 3.8 * s, 3.8 * s, KPAL.oakCanopyDark);
+  b.group(() => {
+    const s = scale;
+    const lx = (ox: number, oz: number) => x + ox * Math.cos(yaw) + oz * Math.sin(yaw);
+    const lz = (ox: number, oz: number) => z - ox * Math.sin(yaw) + oz * Math.cos(yaw);
+    addRound(b, 'OakRoot', x, baseY, z, 2.2 * s, 0.8 * s, KPAL.trunkDark, 'cylinder');
+    addRound(b, 'OakTrunk', x, baseY + 0.5 * s, z, 1.4 * s, 4.6 * s, KPAL.trunkMid, 'cylinder');
+    addRound(b, 'OakCanopyMain', x, baseY + 3.8 * s, z, 6.2 * s, 6.2 * s, KPAL.oakCanopyMid);
+    addRound(b, 'OakCanopyTop', lx(0.5 * s, -0.4 * s), baseY + 7.2 * s, lz(0.5 * s, -0.4 * s), 4.0 * s, 4.0 * s, KPAL.oakCanopyLight);
+    addRound(b, 'OakLobeA', lx(-2.1 * s, 1.1 * s), baseY + 3.6 * s, lz(-2.1 * s, 1.1 * s), 4.0 * s, 4.0 * s, KPAL.oakCanopyDark);
+    addRound(b, 'OakLobeB', lx(2.0 * s, 1.0 * s), baseY + 4.4 * s, lz(2.0 * s, 1.0 * s), 3.8 * s, 3.8 * s, KPAL.oakCanopyDark);
+  });
 }
 
 /** Bétula de outono: tronco claro e copa dourada. */
 function addBirchTree(b: PartBuilder, x: number, z: number, scale = 1, baseY = 0, yaw = 0): void {
-  const s = scale;
-  addRound(b, 'BirchTrunk', x, baseY, z, 1.45 * s, 5.4 * s, KPAL.birchBark, 'cylinder');
-  addRound(b, 'BirchBarkBand', x, baseY + 2.3 * s, z, 1.56 * s, 0.4 * s, KPAL.rockDark, 'cylinder');
-  addRound(b, 'BirchCrownLow', x, baseY + 4.0 * s, z, 4.6 * s, 4.6 * s, KPAL.birchGoldDark);
-  addRound(b, 'BirchCrownMid', x + 0.4 * Math.cos(yaw) * s, baseY + 6.7 * s, z - 0.3 * s, 3.4 * s, 3.4 * s, KPAL.birchGoldLight);
-  addRound(b, 'BirchCrownTip', x, baseY + 8.9 * s, z, 2.0 * s, 2.0 * s, KPAL.wheatLight);
+  b.group(() => {
+    const s = scale;
+    addRound(b, 'BirchTrunk', x, baseY, z, 1.45 * s, 5.4 * s, KPAL.birchBark, 'cylinder');
+    addRound(b, 'BirchBarkBand', x, baseY + 2.3 * s, z, 1.56 * s, 0.4 * s, KPAL.rockDark, 'cylinder');
+    addRound(b, 'BirchCrownLow', x, baseY + 4.0 * s, z, 4.6 * s, 4.6 * s, KPAL.birchGoldDark);
+    addRound(b, 'BirchCrownMid', x + 0.4 * Math.cos(yaw) * s, baseY + 6.7 * s, z - 0.3 * s, 3.4 * s, 3.4 * s, KPAL.birchGoldLight);
+    addRound(b, 'BirchCrownTip', x, baseY + 8.9 * s, z, 2.0 * s, 2.0 * s, KPAL.wheatLight);
+  });
 }
 
 /** Cipreste esguio: três copas empilhadas. */
 function addCypressTree(b: PartBuilder, x: number, z: number, scale = 1, baseY = 0): void {
-  const s = scale;
-  addRound(b, 'CypressTrunk', x, baseY, z, 0.9 * s, 2.2 * s, KPAL.trunkDark, 'cylinder');
-  addRound(b, 'CypressLow', x, baseY + 1.6 * s, z, 3.0 * s, 3.0 * s, KPAL.cypressDark);
-  addRound(b, 'CypressMid', x, baseY + 3.9 * s, z, 2.6 * s, 2.6 * s, KPAL.cypressMid);
-  addRound(b, 'CypressTall', x, baseY + 5.9 * s, z, 2.1 * s, 2.1 * s, KPAL.cypressMid);
-  addRound(b, 'CypressTip', x, baseY + 7.5 * s, z, 1.5 * s, 1.5 * s, KPAL.pineMid);
+  b.group(() => {
+    const s = scale;
+    addRound(b, 'CypressTrunk', x, baseY, z, 0.9 * s, 2.2 * s, KPAL.trunkDark, 'cylinder');
+    addRound(b, 'CypressLow', x, baseY + 1.6 * s, z, 3.0 * s, 3.0 * s, KPAL.cypressDark);
+    addRound(b, 'CypressMid', x, baseY + 3.9 * s, z, 2.6 * s, 2.6 * s, KPAL.cypressMid);
+    addRound(b, 'CypressTall', x, baseY + 5.9 * s, z, 2.1 * s, 2.1 * s, KPAL.cypressMid);
+    addRound(b, 'CypressTip', x, baseY + 7.5 * s, z, 1.5 * s, 1.5 * s, KPAL.pineMid);
+  });
 }
 
 /** Multi-bump garden shrub / wild hedge with optional subtle blossoms. */
@@ -396,35 +416,37 @@ function addShrub(
   baseY = 0,
   flowerColor?: RGB
 ): void {
-  const s = scale;
-  addRound(b, 'ShrubBase', x, baseY - 0.7 * s, z, 2.8 * s, 2.8 * s, KPAL.shrubDark);
-  addRound(b, 'ShrubTop', x + 1.1 * s, baseY - 0.3 * s, z - 0.4 * s, 2.0 * s, 2.0 * s, KPAL.shrubMid);
-  if (flowerColor) {
-    b.boxOn(
-      'ShrubBloomA',
-      x - 0.6 * s,
-      baseY + 1.35 * s,
-      z + 0.4 * s,
-      0.55 * s,
-      0.45 * s,
-      0.55 * s,
-      flowerColor,
-      'smoothPlastic',
-      { canCollide: false }
-    );
-    b.boxOn(
-      'ShrubBloomB',
-      x + 0.8 * s,
-      baseY + 1.65 * s,
-      z - 0.35 * s,
-      0.5 * s,
-      0.4 * s,
-      0.5 * s,
-      flowerColor,
-      'smoothPlastic',
-      { canCollide: false }
-    );
-  }
+  b.group(() => {
+    const s = scale;
+    addRound(b, 'ShrubBase', x, baseY - 0.7 * s, z, 2.8 * s, 2.8 * s, KPAL.shrubDark);
+    addRound(b, 'ShrubTop', x + 1.1 * s, baseY - 0.3 * s, z - 0.4 * s, 2.0 * s, 2.0 * s, KPAL.shrubMid);
+    if (flowerColor) {
+      b.boxOn(
+        'ShrubBloomA',
+        x - 0.6 * s,
+        baseY + 1.35 * s,
+        z + 0.4 * s,
+        0.55 * s,
+        0.45 * s,
+        0.55 * s,
+        flowerColor,
+        'smoothPlastic',
+        { canCollide: false }
+      );
+      b.boxOn(
+        'ShrubBloomB',
+        x + 0.8 * s,
+        baseY + 1.65 * s,
+        z - 0.35 * s,
+        0.5 * s,
+        0.4 * s,
+        0.5 * s,
+        flowerColor,
+        'smoothPlastic',
+        { canCollide: false }
+      );
+    }
+  });
 }
 
 /** Lightweight multi-blade low-poly grass tuft (uncollidable, unshadowed, varied heights & greens). */
@@ -437,39 +459,41 @@ function addGrassTuft(
   yaw = 0,
   seed = 1
 ): void {
-  const s = scale;
-  const tones: RGB[] = [
-    [0.34, 0.56, 0.25],
-    [0.41, 0.62, 0.28],
-    [0.3, 0.5, 0.24],
-    [0.48, 0.65, 0.3],
-  ];
-  const colA = tones[Math.abs(seed) % tones.length];
-  const colB = tones[Math.abs(seed + 1) % tones.length];
-  const c = Math.cos(yaw);
-  const sn = Math.sin(yaw);
-  const lx = (ox: number, oz: number) => x + ox * c + oz * sn;
-  const lz = (ox: number, oz: number) => z - ox * sn + oz * c;
+  b.group(() => {
+    const s = scale;
+    const tones: RGB[] = [
+      [0.34, 0.56, 0.25],
+      [0.41, 0.62, 0.28],
+      [0.3, 0.5, 0.24],
+      [0.48, 0.65, 0.3],
+    ];
+    const colA = tones[Math.abs(seed) % tones.length];
+    const colB = tones[Math.abs(seed + 1) % tones.length];
+    const c = Math.cos(yaw);
+    const sn = Math.sin(yaw);
+    const lx = (ox: number, oz: number) => x + ox * c + oz * sn;
+    const lz = (ox: number, oz: number) => z - ox * sn + oz * c;
 
-  b.boxOn('GrassTuftA', lx(-0.38 * s, 0.04 * s), baseY, lz(-0.38 * s, 0.04 * s), 0.34 * s, 1.32 * s, 0.3 * s, colA, 'smoothPlastic', {
-    rotation: [0.18, yaw + 0.25, -0.26],
-    canCollide: false,
-  });
-  b.boxOn('GrassTuftB', lx(0.34 * s, -0.22 * s), baseY, lz(0.34 * s, -0.22 * s), 0.32 * s, 1.62 * s, 0.3 * s, colB, 'smoothPlastic', {
-    rotation: [-0.16, yaw - 0.32, 0.22],
-    canCollide: false,
-  });
-  b.boxOn('GrassTuftC', lx(0.06 * s, 0.38 * s), baseY, lz(0.06 * s, 0.38 * s), 0.3 * s, 1.1 * s, 0.28 * s, colA, 'smoothPlastic', {
-    rotation: [0.24, yaw + 0.72, 0.1],
-    canCollide: false,
-  });
-  b.boxOn('GrassTuftD', lx(-0.08 * s, -0.34 * s), baseY, lz(-0.08 * s, -0.34 * s), 0.28 * s, 1.24 * s, 0.26 * s, colB, 'smoothPlastic', {
-    rotation: [-0.22, yaw + 1.1, -0.14],
-    canCollide: false,
-  });
-  b.boxOn('GrassTuftE', lx(0.02 * s, 0.02 * s), baseY, lz(0.02 * s, 0.02 * s), 0.32 * s, 1.48 * s, 0.28 * s, colB, 'smoothPlastic', {
-    rotation: [0.06, yaw - 0.1, 0.05],
-    canCollide: false,
+    b.boxOn('GrassTuftA', lx(-0.38 * s, 0.04 * s), baseY, lz(-0.38 * s, 0.04 * s), 0.34 * s, 1.32 * s, 0.3 * s, colA, 'smoothPlastic', {
+      rotation: [0.18, yaw + 0.25, -0.26],
+      canCollide: false,
+    });
+    b.boxOn('GrassTuftB', lx(0.34 * s, -0.22 * s), baseY, lz(0.34 * s, -0.22 * s), 0.32 * s, 1.62 * s, 0.3 * s, colB, 'smoothPlastic', {
+      rotation: [-0.16, yaw - 0.32, 0.22],
+      canCollide: false,
+    });
+    b.boxOn('GrassTuftC', lx(0.06 * s, 0.38 * s), baseY, lz(0.06 * s, 0.38 * s), 0.3 * s, 1.1 * s, 0.28 * s, colA, 'smoothPlastic', {
+      rotation: [0.24, yaw + 0.72, 0.1],
+      canCollide: false,
+    });
+    b.boxOn('GrassTuftD', lx(-0.08 * s, -0.34 * s), baseY, lz(-0.08 * s, -0.34 * s), 0.28 * s, 1.24 * s, 0.26 * s, colB, 'smoothPlastic', {
+      rotation: [-0.22, yaw + 1.1, -0.14],
+      canCollide: false,
+    });
+    b.boxOn('GrassTuftE', lx(0.02 * s, 0.02 * s), baseY, lz(0.02 * s, 0.02 * s), 0.32 * s, 1.48 * s, 0.28 * s, colB, 'smoothPlastic', {
+      rotation: [0.06, yaw - 0.1, 0.05],
+      canCollide: false,
+    });
   });
 }
 
@@ -482,33 +506,35 @@ function addMeadowFern(
   baseY = 0.04,
   yaw = 0
 ): void {
-  const s = scale;
-  const colDark: RGB = [0.24, 0.45, 0.22];
-  const colMid: RGB = [0.32, 0.56, 0.26];
-  const colLight: RGB = [0.42, 0.64, 0.3];
-  for (let i = 0; i < 5; i++) {
-    const ang = yaw + (i * Math.PI * 2) / 5 + (i % 2) * 0.14;
-    const dx = Math.cos(ang) * 0.68 * s;
-    const dz = Math.sin(ang) * 0.68 * s;
-    b.boxOn(
-      'MeadowFern',
-      x + dx,
-      baseY + 0.14 * s,
-      z + dz,
-      1.55 * s,
-      0.24 * s,
-      0.62 * s,
-      i % 2 === 0 ? colDark : colMid,
-      'smoothPlastic',
-      {
-        rotation: [0, -ang, -0.22],
-        canCollide: false,
-      }
-    );
-  }
-  b.boxOn('MeadowFern', x, baseY + 0.16 * s, z, 0.68 * s, 0.42 * s, 0.68 * s, colLight, 'smoothPlastic', {
-    rotation: [0, yaw + 0.4, 0],
-    canCollide: false,
+  b.group(() => {
+    const s = scale;
+    const colDark: RGB = [0.24, 0.45, 0.22];
+    const colMid: RGB = [0.32, 0.56, 0.26];
+    const colLight: RGB = [0.42, 0.64, 0.3];
+    for (let i = 0; i < 5; i++) {
+      const ang = yaw + (i * Math.PI * 2) / 5 + (i % 2) * 0.14;
+      const dx = Math.cos(ang) * 0.68 * s;
+      const dz = Math.sin(ang) * 0.68 * s;
+      b.boxOn(
+        'MeadowFern',
+        x + dx,
+        baseY + 0.14 * s,
+        z + dz,
+        1.55 * s,
+        0.24 * s,
+        0.62 * s,
+        i % 2 === 0 ? colDark : colMid,
+        'smoothPlastic',
+        {
+          rotation: [0, -ang, -0.22],
+          canCollide: false,
+        }
+      );
+    }
+    b.boxOn('MeadowFern', x, baseY + 0.16 * s, z, 0.68 * s, 0.42 * s, 0.68 * s, colLight, 'smoothPlastic', {
+      rotation: [0, yaw + 0.4, 0],
+      canCollide: false,
+    });
   });
 }
 
@@ -523,43 +549,45 @@ function addCloverMat(
   yaw = 0,
   seed = 1
 ): void {
-  const c = Math.cos(yaw);
-  const sn = Math.sin(yaw);
-  const lx = (ox: number, oz: number) => x + ox * c + oz * sn;
-  const lz = (ox: number, oz: number) => z - ox * sn + oz * c;
-  const tones: RGB[] = [
-    [0.33, 0.56, 0.25],
-    [0.39, 0.62, 0.28],
-    [0.29, 0.5, 0.24],
-  ];
-  const colMain = tones[Math.abs(seed) % tones.length];
-  const colSub = tones[(Math.abs(seed) + 1) % tones.length];
-  const s = Math.min(w, d) / 3.2;
+  b.group(() => {
+    const c = Math.cos(yaw);
+    const sn = Math.sin(yaw);
+    const lx = (ox: number, oz: number) => x + ox * c + oz * sn;
+    const lz = (ox: number, oz: number) => z - ox * sn + oz * c;
+    const tones: RGB[] = [
+      [0.33, 0.56, 0.25],
+      [0.39, 0.62, 0.28],
+      [0.29, 0.5, 0.24],
+    ];
+    const colMain = tones[Math.abs(seed) % tones.length];
+    const colSub = tones[(Math.abs(seed) + 1) % tones.length];
+    const s = Math.min(w, d) / 3.2;
 
-  // Three stepped irregular moss/clover lobes (vertical offsets prevent Z-fighting)
-  b.boxOn('CloverMat', lx(-0.3 * s, 0.1 * s), baseY, lz(-0.3 * s, 0.1 * s), 2.1 * s, 0.14, 1.8 * s, colMain, 'smoothPlastic', {
-    rotation: [0, yaw + 0.35, 0],
-    canCollide: false,
-  });
-  b.boxOn('CloverMat', lx(0.65 * s, -0.35 * s), baseY + 0.03, lz(0.65 * s, -0.35 * s), 1.55 * s, 0.14, 1.35 * s, colSub, 'smoothPlastic', {
-    rotation: [0, yaw - 0.5, 0],
-    canCollide: false,
-  });
-  b.boxOn('CloverMat', lx(0.15 * s, 0.72 * s), baseY + 0.05, lz(0.15 * s, 0.72 * s), 1.3 * s, 0.14, 1.15 * s, colMain, 'smoothPlastic', {
-    rotation: [0, yaw + 0.9, 0],
-    canCollide: false,
-  });
-  // Tiny upright grass sprig tucked inside each clover cluster so it reads leafy from overhead
-  b.boxOn('GrassTuftA', lx(0.18 * s, -0.05 * s), baseY + 0.1, lz(0.18 * s, -0.05 * s), 0.28 * s, 0.92 * s, 0.28 * s, [0.46, 0.68, 0.3], 'smoothPlastic', {
-    rotation: [0.15, yaw, -0.18],
-    canCollide: false,
-  });
-  if (seed % 2 === 0) {
-    b.boxOn('CloverMat', lx(-0.45 * s, -0.25 * s), baseY + 0.14, lz(-0.45 * s, -0.25 * s), 0.34 * s, 0.22 * s, 0.34 * s, [0.95, 0.94, 0.84], 'smoothPlastic', {
-      rotation: [0, yaw + 0.3, 0],
+    // Three stepped irregular moss/clover lobes (vertical offsets prevent Z-fighting)
+    b.boxOn('CloverMat', lx(-0.3 * s, 0.1 * s), baseY, lz(-0.3 * s, 0.1 * s), 2.1 * s, 0.14, 1.8 * s, colMain, 'smoothPlastic', {
+      rotation: [0, yaw + 0.35, 0],
       canCollide: false,
     });
-  }
+    b.boxOn('CloverMat', lx(0.65 * s, -0.35 * s), baseY + 0.03, lz(0.65 * s, -0.35 * s), 1.55 * s, 0.14, 1.35 * s, colSub, 'smoothPlastic', {
+      rotation: [0, yaw - 0.5, 0],
+      canCollide: false,
+    });
+    b.boxOn('CloverMat', lx(0.15 * s, 0.72 * s), baseY + 0.05, lz(0.15 * s, 0.72 * s), 1.3 * s, 0.14, 1.15 * s, colMain, 'smoothPlastic', {
+      rotation: [0, yaw + 0.9, 0],
+      canCollide: false,
+    });
+    // Tiny upright grass sprig tucked inside each clover cluster so it reads leafy from overhead
+    b.boxOn('GrassTuftA', lx(0.18 * s, -0.05 * s), baseY + 0.1, lz(0.18 * s, -0.05 * s), 0.28 * s, 0.92 * s, 0.28 * s, [0.46, 0.68, 0.3], 'smoothPlastic', {
+      rotation: [0.15, yaw, -0.18],
+      canCollide: false,
+    });
+    if (seed % 2 === 0) {
+      b.boxOn('CloverMat', lx(-0.45 * s, -0.25 * s), baseY + 0.14, lz(-0.45 * s, -0.25 * s), 0.34 * s, 0.22 * s, 0.34 * s, [0.95, 0.94, 0.84], 'smoothPlastic', {
+        rotation: [0, yaw + 0.3, 0],
+        canCollide: false,
+      });
+    }
+  });
 }
 
 interface RockPalette {
@@ -593,293 +621,295 @@ function addRockCluster(
   yaw = 0,
   seed = 1
 ): void {
-  const s = scale;
-  const c = Math.cos(yaw);
-  const sn = Math.sin(yaw);
-  const lx = (ox: number, oz: number) => x + ox * c + oz * sn;
-  const lz = (ox: number, oz: number) => z - ox * sn + oz * c;
+  b.group(() => {
+    const s = scale;
+    const c = Math.cos(yaw);
+    const sn = Math.sin(yaw);
+    const lx = (ox: number, oz: number) => x + ox * c + oz * sn;
+    const lz = (ox: number, oz: number) => z - ox * sn + oz * c;
 
-  const variant = Math.abs(seed) % 5;
-  const pal = ROCK_PALETTES[Math.abs(Math.floor(hash2(seed, 3, 17) * ROCK_PALETTES.length)) % ROCK_PALETTES.length];
-  const jitter = (salt: number) => (hash2(seed, salt, 31) - 0.5) * 2;
-  const hasMoss = hash2(seed, 7, 53) > 0.32;
-  const tiltX = jitter(11) * 0.09;
-  const tiltZ = jitter(13) * 0.09;
+    const variant = Math.abs(seed) % 5;
+    const pal = ROCK_PALETTES[Math.abs(Math.floor(hash2(seed, 3, 17) * ROCK_PALETTES.length)) % ROCK_PALETTES.length];
+    const jitter = (salt: number) => (hash2(seed, salt, 31) - 0.5) * 2;
+    const hasMoss = hash2(seed, 7, 53) > 0.32;
+    const tiltX = jitter(11) * 0.09;
+    const tiltZ = jitter(13) * 0.09;
 
-  if (variant === 0) {
-    // Spire / tall angled rocky outcrop with shoulder & wedge shard
-    b.boxOn('RockMain', x, baseY - 0.28, z, 3.8 * s, 4.9 * s, 3.4 * s, pal.dark, 'smoothPlastic', {
-      rotation: [tiltX * 1.1, yaw, tiltZ * 1.2],
-    });
-    b.boxOn(
-      'RockCap',
-      lx(-0.25 * s, 0.15 * s),
-      baseY + 4.05 * s,
-      lz(-0.25 * s, 0.15 * s),
-      2.65 * s,
-      1.65 * s,
-      2.4 * s,
-      pal.light,
-      'smoothPlastic',
-      { rotation: [-0.08 + tiltX, yaw + 0.52, 0.09 + tiltZ] }
-    );
-    b.boxOn(
-      'RockSide',
-      lx(2.15 * s, 0.65 * s),
-      baseY - 0.22,
-      lz(2.15 * s, 0.65 * s),
-      2.6 * s,
-      2.85 * s,
-      2.7 * s,
-      pal.mid,
-      'smoothPlastic',
-      { rotation: [0.06, yaw - 0.42, -0.14] }
-    );
-    b.boxOn(
-      'RockShard',
-      lx(-2.05 * s, -1.1 * s),
-      baseY - 0.2,
-      lz(-2.05 * s, -1.1 * s),
-      1.9 * s,
-      1.5 * s,
-      1.8 * s,
-      pal.light,
-      'smoothPlastic',
-      { rotation: [0.12, yaw + 0.78, 0.1] }
-    );
-    if (hasMoss) {
+    if (variant === 0) {
+      // Spire / tall angled rocky outcrop with shoulder & wedge shard
+      b.boxOn('RockMain', x, baseY - 0.28, z, 3.8 * s, 4.9 * s, 3.4 * s, pal.dark, 'smoothPlastic', {
+        rotation: [tiltX * 1.1, yaw, tiltZ * 1.2],
+      });
       b.boxOn(
-        'RockMoss',
-        lx(1.9 * s, 0.4 * s),
-        baseY + 2.35 * s,
-        lz(1.9 * s, 0.4 * s),
-        1.75 * s,
-        0.42 * s,
-        1.85 * s,
-        pal.moss,
+        'RockCap',
+        lx(-0.25 * s, 0.15 * s),
+        baseY + 4.05 * s,
+        lz(-0.25 * s, 0.15 * s),
+        2.65 * s,
+        1.65 * s,
+        2.4 * s,
+        pal.light,
         'smoothPlastic',
-        { rotation: [0.04, yaw - 0.3, -0.06], canCollide: false }
+        { rotation: [-0.08 + tiltX, yaw + 0.52, 0.09 + tiltZ] }
       );
-    }
-  } else if (variant === 1) {
-    // Slab / layered horizontal sedimentary shelf
-    b.boxOn('RockMain', x, baseY - 0.2, z, 6.2 * s, 1.95 * s, 4.9 * s, pal.dark, 'smoothPlastic', {
-      rotation: [tiltX * 0.45, yaw, tiltZ * 0.45],
-    });
-    b.boxOn(
-      'RockCap',
-      lx(-0.65 * s, -0.35 * s),
-      baseY + 1.4 * s,
-      lz(-0.65 * s, -0.35 * s),
-      4.4 * s,
-      0.95 * s,
-      3.5 * s,
-      pal.mid,
-      'smoothPlastic',
-      { rotation: [0.02, yaw + 0.22, -0.03] }
-    );
-    b.boxOn(
-      'RockShard',
-      lx(-1.2 * s, -0.45 * s),
-      baseY + 2.15 * s,
-      lz(-1.2 * s, -0.45 * s),
-      2.6 * s,
-      0.65 * s,
-      2.2 * s,
-      pal.light,
-      'smoothPlastic',
-      { rotation: [0.03, yaw - 0.18, 0.02] }
-    );
-    b.boxOn(
-      'RockSide',
-      lx(2.85 * s, 1.65 * s),
-      baseY - 0.18,
-      lz(2.85 * s, 1.65 * s),
-      2.2 * s,
-      1.15 * s,
-      2.05 * s,
-      pal.light,
-      'smoothPlastic',
-      { rotation: [0.04, yaw - 0.65, -0.05] }
-    );
-    if (hasMoss) {
       b.boxOn(
-        'RockMoss',
-        lx(0.95 * s, 0.85 * s),
-        baseY + 1.55 * s,
-        lz(0.95 * s, 0.85 * s),
-        2.5 * s,
-        0.38 * s,
+        'RockSide',
+        lx(2.15 * s, 0.65 * s),
+        baseY - 0.22,
+        lz(2.15 * s, 0.65 * s),
+        2.6 * s,
+        2.85 * s,
+        2.7 * s,
+        pal.mid,
+        'smoothPlastic',
+        { rotation: [0.06, yaw - 0.42, -0.14] }
+      );
+      b.boxOn(
+        'RockShard',
+        lx(-2.05 * s, -1.1 * s),
+        baseY - 0.2,
+        lz(-2.05 * s, -1.1 * s),
+        1.9 * s,
+        1.5 * s,
+        1.8 * s,
+        pal.light,
+        'smoothPlastic',
+        { rotation: [0.12, yaw + 0.78, 0.1] }
+      );
+      if (hasMoss) {
+        b.boxOn(
+          'RockMoss',
+          lx(1.9 * s, 0.4 * s),
+          baseY + 2.35 * s,
+          lz(1.9 * s, 0.4 * s),
+          1.75 * s,
+          0.42 * s,
+          1.85 * s,
+          pal.moss,
+          'smoothPlastic',
+          { rotation: [0.04, yaw - 0.3, -0.06], canCollide: false }
+        );
+      }
+    } else if (variant === 1) {
+      // Slab / layered horizontal sedimentary shelf
+      b.boxOn('RockMain', x, baseY - 0.2, z, 6.2 * s, 1.95 * s, 4.9 * s, pal.dark, 'smoothPlastic', {
+        rotation: [tiltX * 0.45, yaw, tiltZ * 0.45],
+      });
+      b.boxOn(
+        'RockCap',
+        lx(-0.65 * s, -0.35 * s),
+        baseY + 1.4 * s,
+        lz(-0.65 * s, -0.35 * s),
+        4.4 * s,
+        0.95 * s,
+        3.5 * s,
+        pal.mid,
+        'smoothPlastic',
+        { rotation: [0.02, yaw + 0.22, -0.03] }
+      );
+      b.boxOn(
+        'RockShard',
+        lx(-1.2 * s, -0.45 * s),
+        baseY + 2.15 * s,
+        lz(-1.2 * s, -0.45 * s),
+        2.6 * s,
+        0.65 * s,
+        2.2 * s,
+        pal.light,
+        'smoothPlastic',
+        { rotation: [0.03, yaw - 0.18, 0.02] }
+      );
+      b.boxOn(
+        'RockSide',
+        lx(2.85 * s, 1.65 * s),
+        baseY - 0.18,
+        lz(2.85 * s, 1.65 * s),
+        2.2 * s,
+        1.15 * s,
+        2.05 * s,
+        pal.light,
+        'smoothPlastic',
+        { rotation: [0.04, yaw - 0.65, -0.05] }
+      );
+      if (hasMoss) {
+        b.boxOn(
+          'RockMoss',
+          lx(0.95 * s, 0.85 * s),
+          baseY + 1.55 * s,
+          lz(0.95 * s, 0.85 * s),
+          2.5 * s,
+          0.38 * s,
+          2.1 * s,
+          pal.moss,
+          'smoothPlastic',
+          { rotation: [0, yaw + 0.15, 0], canCollide: false }
+        );
+      }
+    } else if (variant === 2) {
+      // Twin / split monoliths with shaded crevice & front wedge
+      b.boxOn('RockMain', lx(-1.15 * s, 0), baseY - 0.25, lz(-1.15 * s, 0), 3.3 * s, 3.85 * s, 3.6 * s, pal.dark, 'smoothPlastic', {
+        rotation: [0.05, yaw + 0.14, 0.12],
+      });
+      b.boxOn(
+        'RockSide',
+        lx(1.85 * s, 0.55 * s),
+        baseY - 0.25,
+        lz(1.85 * s, 0.55 * s),
+        2.85 * s,
+        2.95 * s,
+        3.1 * s,
+        pal.mid,
+        'smoothPlastic',
+        { rotation: [-0.07, yaw - 0.36, -0.14] }
+      );
+      b.boxOn(
+        'RockCap',
+        lx(-1.05 * s, -0.15 * s),
+        baseY + 3.2 * s,
+        lz(-1.05 * s, -0.15 * s),
+        2.2 * s,
+        0.95 * s,
+        2.4 * s,
+        pal.light,
+        'smoothPlastic',
+        { rotation: [0.08, yaw + 0.42, 0.08] }
+      );
+      b.boxOn(
+        'RockShard',
+        lx(0.35 * s, 2.05 * s),
+        baseY - 0.18,
+        lz(0.35 * s, 2.05 * s),
+        1.95 * s,
+        1.25 * s,
+        1.65 * s,
+        pal.light,
+        'smoothPlastic',
+        { rotation: [0.14, yaw + 0.88, -0.06] }
+      );
+      if (hasMoss) {
+        b.boxOn(
+          'RockMoss',
+          lx(0.35 * s, -0.35 * s),
+          baseY - 0.08,
+          lz(0.35 * s, -0.35 * s),
+          1.7 * s,
+          0.55 * s,
+          2.3 * s,
+          pal.moss,
+          'smoothPlastic',
+          { rotation: [0, yaw + 0.1, 0], canCollide: false }
+        );
+      }
+    } else if (variant === 3) {
+      // Scatter / weathered low boulder surrounded by distinct cobbles & pebbles
+      b.boxOn('RockMain', x, baseY - 0.22, z, 4.1 * s, 2.45 * s, 3.6 * s, pal.mid, 'smoothPlastic', {
+        rotation: [tiltX, yaw + 0.28, tiltZ],
+      });
+      b.boxOn(
+        'RockSide',
+        lx(2.85 * s, -0.95 * s),
+        baseY - 0.2,
+        lz(2.85 * s, -0.95 * s),
+        2.15 * s,
+        1.65 * s,
+        1.95 * s,
+        pal.dark,
+        'smoothPlastic',
+        { rotation: [-0.08, yaw - 0.72, 0.1] }
+      );
+      b.boxOn(
+        'RockPebble',
+        lx(-2.65 * s, 1.45 * s),
+        baseY - 0.16,
+        lz(-2.65 * s, 1.45 * s),
+        1.65 * s,
+        1.15 * s,
+        1.45 * s,
+        pal.light,
+        'smoothPlastic',
+        { rotation: [0.1, yaw + 1.05, -0.08] }
+      );
+      b.boxOn(
+        'RockPebble',
+        lx(1.5 * s, 2.5 * s),
+        baseY - 0.14,
+        lz(1.5 * s, 2.5 * s),
+        1.25 * s,
+        0.85 * s,
+        1.15 * s,
+        pal.dark,
+        'smoothPlastic',
+        { rotation: [-0.06, yaw + 0.45, 0.12] }
+      );
+      b.boxOn(
+        'RockPebble',
+        lx(-1.9 * s, -2.05 * s),
+        baseY - 0.15,
+        lz(-1.9 * s, -2.05 * s),
+        1.35 * s,
+        0.92 * s,
+        1.2 * s,
+        pal.light,
+        'smoothPlastic',
+        { rotation: [0.05, yaw - 0.55, -0.1] }
+      );
+      if (hasMoss) {
+        b.boxOn(
+          'RockMoss',
+          lx(-0.4 * s, 0.35 * s),
+          baseY + 1.95 * s,
+          lz(-0.4 * s, 0.35 * s),
+          2.1 * s,
+          0.38 * s,
+          1.75 * s,
+          pal.moss,
+          'smoothPlastic',
+          { rotation: [tiltX, yaw + 0.35, tiltZ], canCollide: false }
+        );
+      }
+    } else {
+      // Crag / fractured angular ridge block with sharp flank buttress
+      b.boxOn('RockMain', x, baseY - 0.25, z, 4.8 * s, 3.2 * s, 3.9 * s, pal.dark, 'smoothPlastic', {
+        rotation: [0.09 + tiltX * 0.5, yaw, -0.1 + tiltZ * 0.5],
+      });
+      b.boxOn(
+        'RockCap',
+        lx(0.45 * s, -0.55 * s),
+        baseY + 2.45 * s,
+        lz(0.45 * s, -0.55 * s),
+        3.1 * s,
+        1.35 * s,
+        2.2 * s,
+        pal.light,
+        'smoothPlastic',
+        { rotation: [0.16, yaw + 0.28, -0.14] }
+      );
+      b.boxOn(
+        'RockSide',
+        lx(-2.45 * s, 1.15 * s),
+        baseY - 0.22,
+        lz(-2.45 * s, 1.15 * s),
+        2.55 * s,
         2.1 * s,
-        pal.moss,
+        2.4 * s,
+        pal.mid,
         'smoothPlastic',
-        { rotation: [0, yaw + 0.15, 0], canCollide: false }
+        { rotation: [-0.1, yaw + 0.62, 0.14] }
       );
-    }
-  } else if (variant === 2) {
-    // Twin / split monoliths with shaded crevice & front wedge
-    b.boxOn('RockMain', lx(-1.15 * s, 0), baseY - 0.25, lz(-1.15 * s, 0), 3.3 * s, 3.85 * s, 3.6 * s, pal.dark, 'smoothPlastic', {
-      rotation: [0.05, yaw + 0.14, 0.12],
-    });
-    b.boxOn(
-      'RockSide',
-      lx(1.85 * s, 0.55 * s),
-      baseY - 0.25,
-      lz(1.85 * s, 0.55 * s),
-      2.85 * s,
-      2.95 * s,
-      3.1 * s,
-      pal.mid,
-      'smoothPlastic',
-      { rotation: [-0.07, yaw - 0.36, -0.14] }
-    );
-    b.boxOn(
-      'RockCap',
-      lx(-1.05 * s, -0.15 * s),
-      baseY + 3.2 * s,
-      lz(-1.05 * s, -0.15 * s),
-      2.2 * s,
-      0.95 * s,
-      2.4 * s,
-      pal.light,
-      'smoothPlastic',
-      { rotation: [0.08, yaw + 0.42, 0.08] }
-    );
-    b.boxOn(
-      'RockShard',
-      lx(0.35 * s, 2.05 * s),
-      baseY - 0.18,
-      lz(0.35 * s, 2.05 * s),
-      1.95 * s,
-      1.25 * s,
-      1.65 * s,
-      pal.light,
-      'smoothPlastic',
-      { rotation: [0.14, yaw + 0.88, -0.06] }
-    );
-    if (hasMoss) {
       b.boxOn(
-        'RockMoss',
-        lx(0.35 * s, -0.35 * s),
-        baseY - 0.08,
-        lz(0.35 * s, -0.35 * s),
-        1.7 * s,
-        0.55 * s,
-        2.3 * s,
-        pal.moss,
-        'smoothPlastic',
-        { rotation: [0, yaw + 0.1, 0], canCollide: false }
-      );
-    }
-  } else if (variant === 3) {
-    // Scatter / weathered low boulder surrounded by distinct cobbles & pebbles
-    b.boxOn('RockMain', x, baseY - 0.22, z, 4.1 * s, 2.45 * s, 3.6 * s, pal.mid, 'smoothPlastic', {
-      rotation: [tiltX, yaw + 0.28, tiltZ],
-    });
-    b.boxOn(
-      'RockSide',
-      lx(2.85 * s, -0.95 * s),
-      baseY - 0.2,
-      lz(2.85 * s, -0.95 * s),
-      2.15 * s,
-      1.65 * s,
-      1.95 * s,
-      pal.dark,
-      'smoothPlastic',
-      { rotation: [-0.08, yaw - 0.72, 0.1] }
-    );
-    b.boxOn(
-      'RockPebble',
-      lx(-2.65 * s, 1.45 * s),
-      baseY - 0.16,
-      lz(-2.65 * s, 1.45 * s),
-      1.65 * s,
-      1.15 * s,
-      1.45 * s,
-      pal.light,
-      'smoothPlastic',
-      { rotation: [0.1, yaw + 1.05, -0.08] }
-    );
-    b.boxOn(
-      'RockPebble',
-      lx(1.5 * s, 2.5 * s),
-      baseY - 0.14,
-      lz(1.5 * s, 2.5 * s),
-      1.25 * s,
-      0.85 * s,
-      1.15 * s,
-      pal.dark,
-      'smoothPlastic',
-      { rotation: [-0.06, yaw + 0.45, 0.12] }
-    );
-    b.boxOn(
-      'RockPebble',
-      lx(-1.9 * s, -2.05 * s),
-      baseY - 0.15,
-      lz(-1.9 * s, -2.05 * s),
-      1.35 * s,
-      0.92 * s,
-      1.2 * s,
-      pal.light,
-      'smoothPlastic',
-      { rotation: [0.05, yaw - 0.55, -0.1] }
-    );
-    if (hasMoss) {
-      b.boxOn(
-        'RockMoss',
-        lx(-0.4 * s, 0.35 * s),
-        baseY + 1.95 * s,
-        lz(-0.4 * s, 0.35 * s),
-        2.1 * s,
-        0.38 * s,
+        'RockShard',
+        lx(2.55 * s, 1.1 * s),
+        baseY - 0.18,
+        lz(2.55 * s, 1.1 * s),
         1.75 * s,
-        pal.moss,
+        1.45 * s,
+        2.15 * s,
+        pal.mid,
         'smoothPlastic',
-        { rotation: [tiltX, yaw + 0.35, tiltZ], canCollide: false }
+        { rotation: [0.08, yaw - 0.48, -0.12] }
       );
     }
-  } else {
-    // Crag / fractured angular ridge block with sharp flank buttress
-    b.boxOn('RockMain', x, baseY - 0.25, z, 4.8 * s, 3.2 * s, 3.9 * s, pal.dark, 'smoothPlastic', {
-      rotation: [0.09 + tiltX * 0.5, yaw, -0.1 + tiltZ * 0.5],
-    });
-    b.boxOn(
-      'RockCap',
-      lx(0.45 * s, -0.55 * s),
-      baseY + 2.45 * s,
-      lz(0.45 * s, -0.55 * s),
-      3.1 * s,
-      1.35 * s,
-      2.2 * s,
-      pal.light,
-      'smoothPlastic',
-      { rotation: [0.16, yaw + 0.28, -0.14] }
-    );
-    b.boxOn(
-      'RockSide',
-      lx(-2.45 * s, 1.15 * s),
-      baseY - 0.22,
-      lz(-2.45 * s, 1.15 * s),
-      2.55 * s,
-      2.1 * s,
-      2.4 * s,
-      pal.mid,
-      'smoothPlastic',
-      { rotation: [-0.1, yaw + 0.62, 0.14] }
-    );
-    b.boxOn(
-      'RockShard',
-      lx(2.55 * s, 1.1 * s),
-      baseY - 0.18,
-      lz(2.55 * s, 1.1 * s),
-      1.75 * s,
-      1.45 * s,
-      2.15 * s,
-      pal.mid,
-      'smoothPlastic',
-      { rotation: [0.08, yaw - 0.48, -0.12] }
-    );
-  }
+  });
 }
 
 /** Intentional wildflower bed cluster (leafy base + staggered colored blossoms). */
@@ -892,48 +922,129 @@ function addFlowerCluster(
   baseY = 0.04,
   seed = 1
 ): void {
-  b.boxOn('FlowerBed', x, baseY, z, 3.4, 0.16, 2.6, KPAL.flowerLeaf, 'smoothPlastic', {
-    rotation: [0, (hash2(seed, 1, 91) - 0.5) * 1.4, 0],
-    canCollide: false,
+  b.group(() => {
+    b.boxOn('FlowerBed', x, baseY, z, 3.4, 0.16, 2.6, KPAL.flowerLeaf, 'smoothPlastic', {
+      rotation: [0, (hash2(seed, 1, 91) - 0.5) * 1.4, 0],
+      canCollide: false,
+    });
+    const offsets: Array<[number, number, number, boolean]> = [
+      [-0.95, -0.55, 0.58, true],
+      [0.15, -0.35, 0.72, false],
+      [1.05, 0.35, 0.55, true],
+      [-0.45, 0.65, 0.64, false],
+      [0.45, 0.75, 0.5, true],
+    ];
+    for (let i = 0; i < offsets.length; i++) {
+      const [ox, oz, h, usePrimary] = offsets[i];
+      b.boxOn(
+        'FlowerBloom',
+        x + ox,
+        baseY + 0.14,
+        z + oz,
+        0.58,
+        h,
+        0.58,
+        usePrimary ? primary : secondary,
+        'smoothPlastic',
+        { rotation: [0, i * 0.4, 0], canCollide: false }
+      );
+    }
   });
-  const offsets: Array<[number, number, number, boolean]> = [
-    [-0.95, -0.55, 0.58, true],
-    [0.15, -0.35, 0.72, false],
-    [1.05, 0.35, 0.55, true],
-    [-0.45, 0.65, 0.64, false],
-    [0.45, 0.75, 0.5, true],
-  ];
-  for (let i = 0; i < offsets.length; i++) {
-    const [ox, oz, h, usePrimary] = offsets[i];
-    b.boxOn(
-      'FlowerBloom',
-      x + ox,
-      baseY + 0.14,
-      z + oz,
-      0.58,
-      h,
-      0.58,
-      usePrimary ? primary : secondary,
-      'smoothPlastic',
-      { rotation: [0, i * 0.4, 0], canCollide: false }
-    );
-  }
 }
 
 /** Fallen mossy timber log nestled inside woodland groves. */
 function addFallenLog(b: PartBuilder, x: number, z: number, yaw = 0, baseY = 0): void {
-  b.boxOn('LogFallen', x, baseY, z, 6.2, 1.15, 1.25, KPAL.trunkMid, 'smoothPlastic', {
-    rotation: [0, yaw, 0],
+  b.group(() => {
+    b.boxOn('LogFallen', x, baseY, z, 6.2, 1.15, 1.25, KPAL.trunkMid, 'smoothPlastic', {
+      rotation: [0, yaw, 0],
+    });
+    b.boxOn('LogMoss', x - 0.8, baseY + 0.95, z, 2.4, 0.42, 1.05, KPAL.mossPatch, 'smoothPlastic', {
+      rotation: [0, yaw, 0],
+      canCollide: false,
+    });
   });
-  b.boxOn('LogMoss', x - 0.8, baseY + 0.95, z, 2.4, 0.42, 1.05, KPAL.mossPatch, 'smoothPlastic', {
-    rotation: [0, yaw, 0],
-    canCollide: false,
-  });
+}
+
+/**
+ * Mancha de chão: um disco no meio e quatro menores em volta, todos na mesma
+ * altura e na mesma cor, para o contorno ficar irregular sem piscar.
+ */
+function addGroundPatch(b: PartBuilder, x: number, z: number, r: number, top: number, color: RGB, seed: number): void {
+  const disc = (cx: number, cz: number, d: number) =>
+    b.box('ValleyFloorMancha', cx, top - 0.03, cz, d, 0.06, d, color, 'smoothPlastic', {
+      shape: 'cylinder',
+      canCollide: false,
+    });
+  disc(x, z, r * 1.7);
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4 + hash2(seed, i, 141) * 0.2) * Math.PI * 2;
+    const d = r * (0.8 + hash2(seed, i, 142) * 0.5);
+    disc(x + Math.cos(a) * r * 0.7, z + Math.sin(a) * r * 0.7, d);
+  }
+}
+
+/** Os três verdes que vão por cima do verde claro do vale. Todos abaixo das estradas (y 0.05). */
+function addGroundTones(b: PartBuilder): void {
+  // Médio: dentro da vila
+  const village: Array<[number, number, number]> = [
+    [0, -8, 34], [-28, 14, 20], [30, 12, 20], [0, 28, 17], [-24, -34, 19], [26, -34, 20],
+  ];
+  village.forEach(([x, z, r], i) => addGroundPatch(b, x, z, r, 0.014, KPAL.grassVillage, 200 + i));
+
+  // Escuro: debaixo das matas, uma mancha por grupo de árvores
+  const cells = new Map<string, { x: number; z: number; n: number }>();
+  for (const p of b.parts) {
+    if (!/^(PineT1|OakCanopyMain|BirchCrownLow|CypressLow)/.test(p.name)) continue;
+    const [x, , z] = p.position;
+    if (Math.hypot(x, z) < 66) continue;
+    const key = `${Math.round(x / 22)},${Math.round(z / 22)}`;
+    const cell = cells.get(key) ?? { x: 0, z: 0, n: 0 };
+    cell.x += x;
+    cell.z += z;
+    cell.n += 1;
+    cells.set(key, cell);
+  }
+  let seed = 300;
+  for (const c of cells.values()) {
+    if (c.n < 2) continue;
+    addGroundPatch(b, c.x / c.n, c.z / c.n, 9 + Math.min(c.n, 6), 0.026, KPAL.grassForest, seed++);
+  }
+
+  // Escuro: ao pé das montanhas, ao longo da borda do vale
+  const e = VALLEY_EDGE;
+  const foot: Array<[number, number]> = [];
+  for (let x = e.westUpper; x <= e.eastUpper; x += 32) foot.push([x, e.north + 8]);
+  for (let z = e.north + 30; z <= e.step; z += 32) foot.push([e.westUpper + 8, z], [e.eastUpper - 8, z]);
+  for (let z = e.step + 28; z <= e.south; z += 32) foot.push([e.westLower + 8, z], [e.eastLower - 8, z]);
+  for (let x = e.westLower + 28; x <= e.eastLower - 20; x += 32) foot.push([x, e.south - 8]);
+  foot.forEach(([x, z], i) => addGroundPatch(b, x, z, 15 + hash2(i, 3, 143) * 7, 0.026, KPAL.grassForest, 500 + i));
+
+  // Oliva: em volta das roças
+  FARM_FIELDS.forEach((f, i) => addGroundPatch(b, f.x, f.z, Math.max(f.w, f.d) * 0.68, 0.038, KPAL.grassFarm, 700 + i));
+}
+
+/** A muralha em todos os formatos: nada nasce onde qualquer um deles passa. */
+function wallFootprints(): ScenePartSpec[] {
+  const walls = new PartBuilder();
+  addFrontierWall(walls, false, 1);
+  addFrontierWall(walls, true, 5);
+  addFrontierWall(walls, true, 25);
+  return walls.parts;
+}
+
+/** O terreno é sempre o mesmo: a conta é feita uma vez e reaproveitada pelos nomes das peças. */
+let clippedNames: Set<string> | undefined;
+
+function removeClipping(b: PartBuilder): void {
+  clippedNames ??= new Set([...findClippingParts(b.parts, wallFootprints())].map((p) => p.name));
+  const kept = b.parts.filter((p) => !clippedNames!.has(p.name));
+  b.parts.length = 0;
+  b.parts.push(...kept);
 }
 
 export function buildKingdomTerrain(b: PartBuilder): void {
   // === WIDE SEAMLESS MEADOW VALLEY FLOOR (single unified lawn across Base, Terreno & Globais — zero ugly square zone mats!) ===
-  const valleyBaseCol: RGB = KPAL.grassBase;
+  const valleyBaseCol: RGB = KPAL.grassOpen;
   const valleyOuterCol: RGB = KPAL.grassDistant;
   b.boxOn('ValleyFloor', 0, -4.0, 24, 620, 4.0, 560, valleyBaseCol, 'smoothPlastic');
   b.boxOn('ValleyHorizon', 0, -6.5, 18, 980, 2.5, 900, valleyOuterCol, 'smoothPlastic');
@@ -965,7 +1076,7 @@ export function buildKingdomTerrain(b: PartBuilder): void {
     [204, 224, 96, 1.25, 62, -0.22, foothillMain],
   ];
   for (const [fx, fz, sx, , sz, yaw, col] of foothills) {
-    b.boxOn('FoothillShelf', fx, -0.42, fz, sx, 0.44, sz, col, 'smoothPlastic', {
+    b.boxOn('FoothillShelf', fx, -0.47, fz, sx, 0.44, sz, col, 'smoothPlastic', {
       rotation: [0, yaw, 0],
     });
   }
@@ -1103,50 +1214,10 @@ export function buildKingdomTerrain(b: PartBuilder): void {
   }
 
   // === MOUNTAIN AMPHITHEATER DEFINITIONS (shared with nature placement to guarantee ZERO clipping!) ===
-  // Northern horizon peaks (widened across full panorama!)
-  const northMtns: Massif[] = [
-    [-212, -142, 82, 40, 56, -0.22],
-    [-136, -148, 72, 42, 48, 0.0],
-    [-78, -154, 78, 52, 52, 0.22],
-    [-20, -156, 70, 46, 48, -0.22],
-    [38, -152, 82, 58, 54, 0.0],
-    [96, -154, 74, 48, 50, 0.22],
-    [146, -146, 70, 42, 48, -0.22],
-    [216, -138, 86, 42, 56, 0.0],
-  ];
-
-  // West Mountain Ridge — solidly anchors the West Curtain Wall & frames outer Terreno!
-  const westMtns: Massif[] = [
-    [-112, -8, 46, 36, 46, 0.18], // Direct stone anchor massif wrapping West Bastion (-98, -6)
-    [-106, -24, 30, 24, 30, -0.35], // Cliff shoulder wrapping behind wall joint
-    [-126, -54, 54, 40, 54, -0.14],
-    [-132, -100, 60, 46, 58, 0.2],
-    [-118, 28, 38, 26, 42, 0.3], // Outer south-west framing shoulder
-    [-194, 72, 62, 30, 58, -0.2], // Sweeping valley ridge past west meadow & Globais
-    [-214, 128, 68, 34, 64, 0.22], // Framing massif west of Globais
-    [-206, 186, 62, 26, 58, -0.18], // Low south-west closing ridge
-    [-214, -40, 74, 38, 68, 0.14], // Far west horizon range
-    [-228, 28, 78, 32, 72, -0.24],
-  ];
-
-  // East Mountain Ridge — solidly anchors the East Curtain Wall & frames outer Terreno!
-  const eastMtns: Massif[] = [
-    [120, 6, 46, 36, 48, -0.2], // Direct stone anchor massif wrapping East Bastion (107.5, 8)
-    [116, -12, 32, 24, 30, 0.32], // Cliff shoulder wrapping behind wall joint
-    [134, -44, 56, 42, 56, 0.14],
-    [138, -94, 62, 48, 60, -0.18],
-    [126, 42, 38, 26, 42, -0.28], // Outer south-east framing shoulder
-    [224, 88, 66, 32, 62, 0.18], // Sweeping valley ridge past east meadow
-    [248, 146, 72, 36, 66, -0.22], // Framing massif east of Terreno
-    [232, 202, 64, 28, 58, 0.2], // Low south-east closing ridge
-    [222, -32, 76, 40, 68, -0.15], // Far east horizon range
-    [244, 34, 80, 34, 72, 0.24],
-  ];
-
   // Pegadas de montanhas, plantações e barracas: nada nasce em cima delas
   type RotBox2D = { cx: number; cz: number; hx: number; hz: number; yaw: number };
   const mountainObs: RotBox2D[] = [];
-  for (const [mx, mz, sx, , sz, yaw] of [...northMtns, ...westMtns, ...eastMtns, ...backRidgeMassifs().map((r) => r.massif)]) {
+  for (const [mx, mz, sx, , sz, yaw] of [...NORTH_MTNS, ...WEST_MTNS, ...EAST_MTNS, ...backRidgeMassifs().map((r) => r.massif)]) {
     mountainObs.push({ cx: mx, cz: mz, hx: sx / 2, hz: sz / 2, yaw });
   }
   for (const [px, pz, pw, pd] of villagePropFootprints()) {
@@ -1694,19 +1765,7 @@ export function buildKingdomTerrain(b: PartBuilder): void {
   }
 
   // === MOUNTAIN AMPHITHEATER (North Horizon + West & East Flanks anchored right to the Wall!) ===
-  // Formatos e tons alternados; os dois que seguram a muralha são picos.
-  const kinds: MassifKind[] = ['peak', 'mesa', 'crags', 'peak', 'crags', 'mesa'];
-  const sides: Array<[string, Massif[], number]> = [
-    ['HorizonMtn', northMtns, 1],
-    ['FlankMtnW', westMtns, 0],
-    ['FlankMtnE', eastMtns, 3],
-  ];
-  for (const [prefix, list, offset] of sides) {
-    list.forEach((massif, i) => {
-      addMassif(b, prefix, massif, kinds[(i + offset) % kinds.length], prefix === 'HorizonMtn' ? i + 1 : i);
-    });
-  }
-  // As duas primeiras de cada lado encostam na muralha: ficam sempre como pico
+  addValleyMountains(b);
   addHighlands(b);
 
   // Lowered soft translucent sky clouds that drift slowly & fade over built regions
@@ -1751,4 +1810,7 @@ export function buildKingdomTerrain(b: PartBuilder): void {
     b.boxOn(`LampCap_${lamp.id}`, lamp.x, 5.98, lamp.z, 1.05, 0.26, 1.05, KPAL.stoneDeep);
     b.boxOn(`LampFinial_${lamp.id}`, lamp.x, 6.24, lamp.z, 0.34, 0.28, 0.34, KPAL.gold);
   }
+
+  removeClipping(b);
+  addGroundTones(b);
 }

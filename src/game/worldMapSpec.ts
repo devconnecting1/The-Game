@@ -4,6 +4,8 @@
  * O mapa é uma lista de modelos prontos (WORLD_PREFABS) e de onde cada um fica.
  * Tudo sai de sorteios determinísticos (hash2), então todo jogador vê o mesmo mundo.
  */
+import { applyCastleTheme, type CastleTier } from './castleTheme';
+import { SolidGrid, toSolid } from './overlap';
 import { getVisualTier } from './kingdomState';
 import { hash2, hex, KPAL, PartBuilder, type RGB, type ScenePartSpec } from './sceneTypes';
 
@@ -149,12 +151,12 @@ export function getWorldCoords(x: number, z: number): { x: number; y: number } {
   };
 }
 
-export const WORLD_GROUND_COLOR: RGB = KPAL.grassBase;
+export const WORLD_GROUND_COLOR: RGB = KPAL.grassOpen;
 
 const GROUND_TONES: Record<RegionId, RGB[]> = {
-  campo: [hex('#79c251'), hex('#6bb648')],
-  serra: [hex('#82b056'), hex('#8aab60')],
-  mata: [hex('#63ab49'), hex('#59a045')],
+  campo: [KPAL.grassVillage, KPAL.grassVillage],
+  serra: [KPAL.grassVillage, KPAL.grassForest],
+  mata: [KPAL.grassForest, KPAL.grassVillage],
   cerrado: [hex('#97bd52'), hex('#a6bd55')],
   chapada: [hex('#b3b15c'), hex('#bfae62')],
 };
@@ -249,16 +251,16 @@ function pyramid(
   }
 }
 
-/** Tons das montanhas: face na sombra azulada, pedra quente e topo creme. */
+/** Tons das montanhas: pedra cinza quente (mais fria na serra, mais quente na chapada) e topo quase branco. */
 const PEDRA = {
-  azul: hex('#587091'),
-  azulClara: hex('#768fae'),
-  quente: hex('#bd9466'),
-  quenteClara: hex('#d3b184'),
-  quenteEscura: hex('#a17d57'),
-  creme: hex('#e6dabc'),
-  cremeClaro: hex('#f1e9d2'),
-  neve: hex('#f1ead8'),
+  azul: hex('#8b867f'),
+  azulClara: hex('#a6a199'),
+  quente: hex('#ab9b88'),
+  quenteClara: hex('#c4b6a2'),
+  quenteEscura: hex('#928272'),
+  creme: hex('#d8d4ca'),
+  cremeClaro: hex('#e4e1d8'),
+  neve: hex('#eae8e1'),
 };
 
 /**
@@ -452,20 +454,20 @@ const PREFAB_BUILDERS: Record<PrefabKey, (b: PartBuilder) => void> = {
     peaks(b, PEDRA.quente, PEDRA.quenteClara, PEDRA.quenteEscura);
   },
   picoAzul(b) {
-    peaks(b, PEDRA.azulClara, hex('#8ea5c0'), PEDRA.azul);
+    peaks(b, PEDRA.azulClara, hex('#b8b3aa'), PEDRA.azul);
   },
   falesia(b) {
     round(b, 'MtnPe', 0, -0.45, 0, 44, 0.7, hex('#7bb04f'));
     crag(b, -10, 2, 17, 15, 17, 0.25, PEDRA.azul, PEDRA.azulClara);
     crag(b, 6, -4, 19, 17, 27, -0.15, PEDRA.azul, PEDRA.azulClara);
-    crag(b, 14, 8, 11, 11, 11, 0.6, PEDRA.azulClara, hex('#8ea5c0'));
-    crag(b, -4, -13, 15, 13, 22, 0.5, PEDRA.azulClara, hex('#8ea5c0'));
+    crag(b, 14, 8, 11, 11, 11, 0.6, PEDRA.azulClara, hex('#b8b3aa'));
+    crag(b, -4, -13, 15, 13, 22, 0.5, PEDRA.azulClara, hex('#b8b3aa'));
   },
   plato(b) {
     round(b, 'MtnPe', 0, -0.45, 0, 38, 0.7, hex('#7bb04f'));
     crag(b, 1, 1, 24, 19, 12, 0.1, PEDRA.quente, PEDRA.quenteClara);
     crag(b, -5, -4, 15, 13, 19, -0.35, PEDRA.quenteEscura, PEDRA.quente);
-    crag(b, 13, 8, 9, 9, 7, 0.7, PEDRA.quenteClara, hex('#e0c498'));
+    crag(b, 13, 8, 9, 9, 7, 0.7, PEDRA.quenteClara, hex('#d5c8b4'));
     // Pinheirinhos no alto
     for (const [px, pz, base] of [
       [-7, -5, 21],
@@ -487,7 +489,7 @@ const PREFAB_BUILDERS: Record<PrefabKey, (b: PartBuilder) => void> = {
     pyramid(b, 'MtnPico', 4, -1 + 25 * 0.68, -8, 7 * 0.32 + 0.2, 25 * 0.32 + 0.25, PEDRA.cremeClaro, 0.5);
   },
   penedos(b) {
-    crag(b, 0, 0, 7, 6, 4.5, 0.4, PEDRA.azulClara, hex('#8ea5c0'));
+    crag(b, 0, 0, 7, 6, 4.5, 0.4, PEDRA.azulClara, hex('#b8b3aa'));
     crag(b, 6.5, 3, 4.2, 4, 2.4, 1.1, PEDRA.azul, PEDRA.azulClara);
     ball(b, 'MtnSeixo', -5, 1, 3.5, 3.6, PEDRA.cremeClaro);
   },
@@ -544,10 +546,10 @@ const PREFAB_BUILDERS: Record<PrefabKey, (b: PartBuilder) => void> = {
     enemyCastle(b, 'cidade5');
   },
   // O seu reino: cinco versões, uma a cada 5 níveis, sem torres nos cantos.
-  // Mesma família do Castelo da vila: palha e madeira, telha, depois pedra, azul e ouro.
+  // Mesma família do Castelo da vila: paredes claras e telhado palha, telha, azul, verde e dourado.
   cidade1(b) {
     round(b, 'Patio', 0, -0.2, 0, 20, 0.6, KPAL.pathBase);
-    block(b, 'Casa', 0, 0.4, -0.5, 11, 5.6, 8, KPAL.oakMid);
+    block(b, 'Casa', 0, 0.4, -0.5, 11, 5.6, 8, KPAL.plaster);
     for (const sx of [-5.4, 5.4]) block(b, 'Esteio', sx, 0.4, 3.6, 0.9, 5.8, 0.9, KPAL.oakDark);
     gable(b, 0, 6, -0.5, 13, 10.4, 5.4, KPAL.thatchBright, KPAL.thatchDark);
     block(b, 'Cumeeira', 0, 11, -0.5, 13.4, 0.6, 0.8, KPAL.thatchShade);
@@ -837,6 +839,8 @@ const ENEMY_COLORS = new Map<string, RGB>(
       [KPAL.pathBase, hex('#8f6f4c')],
       [KPAL.apronStone, hex('#8d8378')],
       [KPAL.stoneLight, hex('#9d9488')],
+      [KPAL.plaster, hex('#a99c90')],
+      [KPAL.plasterShade, hex('#968a80')],
       [hex('#e9e2d2'), hex('#b3a695')],
     ] as Array<[RGB, RGB]>
   ).map(([from, to]) => [from.join(','), to])
@@ -854,6 +858,9 @@ export const WORLD_PREFABS = Object.fromEntries(
   (Object.keys(PREFAB_BUILDERS) as PrefabKey[]).map((key) => {
     const b = new PartBuilder();
     PREFAB_BUILDERS[key](b);
+    // O seu castelo usa a cor de telhado e bandeira da faixa de nível
+    const tier = /^cidade([1-5])$/.exec(key)?.[1];
+    if (tier) applyCastleTheme(b.parts, Number(tier) as CastleTier);
     return [key, b.parts];
   })
 ) as Record<PrefabKey, WorldPart[]>;
@@ -1030,7 +1037,11 @@ function levelAt(x: number, z: number, kind: PlaceKind, r: number): number {
   return Math.max(min, Math.min(max, base));
 }
 
-function buildGround(): ScenePartSpec[] {
+function buildGround(
+  places: WorldPlace[],
+  landmarks: PropInstance[],
+  groves: Array<[number, number]>
+): ScenePartSpec[] {
   const b = new PartBuilder();
   const side = WORLD_GROUND_HALF * 2;
   b.box('ValleyFloorMundo', 0, -1, 0, side, 2, side, WORLD_GROUND_COLOR);
@@ -1045,8 +1056,8 @@ function buildGround(): ScenePartSpec[] {
       const region = getRegion(x, z);
       const tones = GROUND_TONES[region];
       const inMeadow = region === 'campo';
-      if (inMeadow && hash2(i, j, 13) < 0.2) continue;
-      const d = inMeadow ? 46 + hash2(i, j, 14) * 60 : 164 + hash2(i, j, 14) * 40;
+      if (inMeadow && hash2(i, j, 13) < 0.6) continue;
+      const d = inMeadow ? 44 + hash2(i, j, 14) * 44 : 164 + hash2(i, j, 14) * 40;
       // Nove alturas em grade 3×3: duas manchas que se cruzam nunca ficam no mesmo nível (não piscam)
       const top = 0.03 + (((i + n) % 3) * 3 + ((j + n) % 3)) * 0.01;
       b.box(
@@ -1063,7 +1074,43 @@ function buildGround(): ScenePartSpec[] {
       );
     }
   }
+  // Manchas por cima das das regiões, cada cor numa altura para não piscar:
+  // escuro nas matas e ao pé das montanhas, oliva nas roças, médio em volta do Castelo
+  const spot = (x: number, z: number, d: number, top: number, color: RGB) =>
+    b.box('ValleyFloorMancha', x, top - 0.05, z, d, 0.1, d, color, 'smoothPlastic', {
+      shape: 'cylinder',
+      canCollide: false,
+    });
+  // Um disco e um menor ao lado: o contorno fica irregular, sem parecer alvo
+  const lobed = (x: number, z: number, d: number) => {
+    const a = hash2(Math.round(x), Math.round(z), 18) * Math.PI * 2;
+    spot(x, z, d, 0.12, KPAL.grassForest);
+    spot(x + Math.cos(a) * d * 0.4, z + Math.sin(a) * d * 0.4, d * 0.66, 0.12, KPAL.grassForest);
+  };
+  // Um disco só por mata: o arquivo de dados do Roblox tem limite de tamanho
+  for (const [x, z] of groves) spot(x, z, 46 + hash2(Math.round(x), Math.round(z), 17) * 18, 0.12, KPAL.grassForest);
+  for (const m of landmarks) {
+    const radius = MOUNTAIN_RADIUS[m.prefab as MountainKey];
+    if (radius) lobed(m.x, m.z, radius * m.scale * 2 + 12);
+  }
+  for (const p of places) {
+    if (p.kind !== 'roca') continue;
+    spot(p.x, p.z, 52, 0.13, KPAL.grassFarm);
+    spot(p.x + 17, p.z + 11, 30, 0.13, KPAL.grassFarm);
+    spot(p.x - 19, p.z - 8, 26, 0.13, KPAL.grassFarm);
+  }
+  const city: Array<[number, number, number]> = [[0, 0, 108], [-44, 26, 56], [46, -18, 52], [8, 46, 48]];
+  for (const [x, z, d] of city) spot(x, z, d, 0.14, KPAL.grassVillage);
   return b.parts;
+}
+
+/** Árvore, pedra e moita saem quando atravessam montanha, castelo, roça ou outro lugar. */
+function clearOfSolids(props: PropInstance[], landmarks: PropInstance[], places: WorldPlace[]): PropInstance[] {
+  const fixed = new SolidGrid(32);
+  // O seu castelo conta no maior tamanho: ele cresce com o nível
+  const solid = [...landmarks, ...places.map((place) => placeInstance(place, 25))];
+  for (const instance of solid) for (const part of placePrefab(instance)) fixed.add(toSolid(part));
+  return props.filter((prop) => !placePrefab(prop).some((part) => fixed.hit(toSolid(part))));
 }
 
 export function buildWorldMap(): WorldMap {
@@ -1186,6 +1233,7 @@ export function buildWorldMap(): WorldMap {
     return r < 0.55 ? 'pinheiro' : r < 0.75 ? 'araucaria' : r < 0.93 ? 'arvore' : 'ipe';
   };
 
+  const groveSpots: Array<[number, number]> = [];
   for (let cx = -edge; cx < edge; cx++) {
     for (let cz = -edge; cz < edge; cz++) {
       const ox = cx * WORLD_CHUNK;
@@ -1199,6 +1247,7 @@ export function buildWorldMap(): WorldMap {
         const region = getRegion(gx, gz);
         const trees = 4 + Math.floor(hash2(cx, cz, seed + 2) * 6);
         const main = treesFor(region, hash2(cx, cz, seed + 3));
+        const first = props.length;
         for (let t = 0; t < trees; t++) {
           const a = hash2(cx * 31 + t, cz, seed + 4) * Math.PI * 2;
           const rad = Math.sqrt(hash2(cx, cz * 31 + t, seed + 5)) * 26;
@@ -1208,6 +1257,7 @@ export function buildWorldMap(): WorldMap {
           scatter(main, x, z, 4, seed + 6);
           if (props.length > before) keep.push({ x, z, r: 2.4 });
         }
+        if (props.length - first >= 6 && Math.abs(gx) < 680 && Math.abs(gz) < 680) groveSpots.push([gx, gz]);
       }
       for (let k = 0; k < 14; k++) {
         const x = ox + hash2(cx + k * 23, cz, 91) * WORLD_CHUNK;
@@ -1225,7 +1275,7 @@ export function buildWorldMap(): WorldMap {
     }
   }
 
-  return { ground: buildGround(), landmarks, props, places };
+  return { ground: buildGround(places, landmarks, groveSpots), landmarks, props: clearOfSolids(props, landmarks, places), places };
 }
 
 let cached: WorldMap | null = null;

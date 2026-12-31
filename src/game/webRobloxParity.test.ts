@@ -36,6 +36,7 @@ import {
   STAR_BOB_SPEED,
   STAR_ROTATE_SPEED,
 } from './dayNightCycle';
+import { CASTLE_THEMES, THEME_ROLES, themeRole } from './castleTheme';
 import { BOT_RULES, botPower, GATHER_RULES, maxGatherTeams } from './gathering';
 import { addFrontierWall, addPlotStructure } from './kingdomBuildingsSpec';
 import {
@@ -171,6 +172,8 @@ function parseLuaValue(source: string, start: number): LuaValue {
       skip();
       read(/[,;]/y);
     }
+    // Linha de prefab com papel de tema: lista e chave na mesma tabela ({..., t=2})
+    if (list.length > 0 && Object.keys(record).length > 0) return Object.assign(list, record);
     return Object.keys(record).length > 0 ? record : list;
   };
 
@@ -348,6 +351,32 @@ test('paridade: a muralha que evolui com o Castelo é a mesma na web e no Roblox
   }
   const compare = createComparer();
   compare.same('muralha: niveis do Castelo com desenho diferente', [], different);
+  compare.done();
+});
+
+test('paridade: a cor de telhado e bandeira por nível do Castelo é a mesma na web e no Roblox', () => {
+  const compare = createComparer();
+  const themes = prefabs._themes as unknown as number[][][];
+  for (const tier of [1, 2, 3, 4, 5] as const) {
+    THEME_ROLES.forEach((role, i) => {
+      if (!close(CASTLE_THEMES[tier][role], themes[tier - 1]?.[i] ?? [])) compare.fail(`tema ${tier}: cor ${role} diferente`);
+    });
+  }
+  for (const def of PLOT_DEFINITIONS) {
+    if (def.kind === 'tower' || def.customizableResource) continue;
+    const web = new PartBuilder();
+    addPlotStructure(web, def, 10);
+    const rows = prefabs[prefabKey(def, 10)] as unknown as Array<{ t?: number }>;
+    web.parts.forEach((part, i) => {
+      const role = themeRole(part.name, part.color);
+      const expected = role ? THEME_ROLES.indexOf(role) + 1 : undefined;
+      if (rows[i]?.t !== expected) compare.fail(`${def.id}: peça ${part.name} com papel de tema diferente`);
+    });
+  }
+  assert.ok(
+    clientLuau.includes('PREFABS._tier = math.clamp(getVisualTier(keepLv or 1), 1, 5)'),
+    'o cliente precisa escolher o tema pelo nível do Castelo'
+  );
   compare.done();
 });
 

@@ -16,6 +16,13 @@ App web que mostra o reino em 3D e gera o lugar do Roblox (`.rbxlx`).
   inclinados, pedras e pinheiros no pé (`kingdomMountains.ts`).
 - **Neblina:** quanto mais longe, mais a cor das rochas some na névoa, e sete camadas
   translúcidas escondem o fim do mapa, na web e no Roblox.
+- **Cores:** montanhas de pedra cinza quente com topo quase branco, paredes claras e neutras
+  e chão em quatro verdes em manchas (claro no aberto, médio na vila, escuro nas matas e ao
+  pé das montanhas, oliva nas roças).
+- **Faixas de nível:** telhados e bandeiras mudam a cada 5 níveis do Castelo: palha, telha,
+  azul, verde e dourado (`castleTheme.ts`).
+- **Espaço próprio:** árvore, pedra e planta não atravessam montanha, muralha, estrada,
+  terreno ou roça, e a muralha para encostada na rocha (`overlap.ts`, conferido no PR).
 - **Vida no campo:** plantações, feno, lenha e barracas (`kingdomVillageProps.ts`).
 - **Dia e noite:** luar azul claro, postes com luz quente e janelas acesas.
 - **Celular e tablet:** sem contorno no cenário, sem raios de sol e sem vegetação miúda

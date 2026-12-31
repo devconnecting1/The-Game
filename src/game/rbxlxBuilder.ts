@@ -252,9 +252,9 @@ export function buildRbxlxFromSpec(spec: SceneSpec): string {
       <Color3 name="ColorShift_Top">
         <R>0.98</R><G>0.94</G><B>0.86</B>
       </Color3>
-      <float name="EnvironmentDiffuseScale">0.85</float>
+      <float name="EnvironmentDiffuseScale">0.6</float>
       <float name="EnvironmentSpecularScale">0.32</float>
-      <float name="ExposureCompensation">-0.05</float>
+      <float name="ExposureCompensation">-0.18</float>
       <bool name="GlobalShadows">${l.globalShadows}</bool>
       <Color3 name="OutdoorAmbient">
         <R>${fmt(l.outdoorAmbient[0])}</R><G>${fmt(l.outdoorAmbient[1])}</G><B>${fmt(l.outdoorAmbient[2])}</B>
@@ -279,10 +279,10 @@ export function buildRbxlxFromSpec(spec: SceneSpec): string {
     <Item class="ColorCorrectionEffect" referent="${nextRef('CC')}">
       <Properties>
         <float name="Brightness">0</float>
-        <float name="Contrast">0.12</float>
+        <float name="Contrast">0.08</float>
         <bool name="Enabled">true</bool>
         <string name="Name">KingshotColorGrade</string>
-        <float name="Saturation">0.22</float>
+        <float name="Saturation">0.1</float>
         <Color3 name="TintColor">
           <R>1</R><G>0.985</G><B>0.955</B>
         </Color3>
@@ -291,10 +291,10 @@ export function buildRbxlxFromSpec(spec: SceneSpec): string {
     <Item class="BloomEffect" referent="${nextRef('BLM')}">
       <Properties>
         <bool name="Enabled">true</bool>
-        <float name="Intensity">0.16</float>
+        <float name="Intensity">0.08</float>
         <string name="Name">KingshotBloom</string>
         <float name="Size">18</float>
-        <float name="Threshold">1.65</float>
+        <float name="Threshold">2.2</float>
       </Properties>
     </Item>
     <Item class="SunRaysEffect" referent="${nextRef('SRY')}">
