@@ -21,7 +21,7 @@ import {
   computeKingdomTotals,
   getActiveConstructionsList,
   getAllianceBonusPercent,
-  getEffectiveBaseProduction,
+  getPlotProductionPerMinute,
   getMandatoryResourceOnboarding,
   getMaxBuilders,
   getOnboardingBlockReason,
@@ -1095,10 +1095,7 @@ export const PlotModal: React.FC<PlotModalProps> = ({
     def.customizableResource && rt.resourceKind ? rt.resourceKind : def.kind;
 
   // Passive automatic production preview for resource buildings
-  const baseProd = getEffectiveBaseProduction(def, rt);
-  const lvScale = rt.level > 0 ? 1 + (rt.level - 1) * 0.22 : 1;
-  const autoFood = Math.round(baseProd.food * lvScale);
-  const autoGold = Math.round(baseProd.gold * lvScale);
+  const { food: autoFood, gold: autoGold } = getPlotProductionPerMinute(def, rt);
   const hasAutoProd = def.kind !== 'tower' && (autoFood > 0 || autoGold > 0);
   const showEvolutionPair = !isUnbuilt && !isMax && nextTier > tier;
   const canBackToOverview =

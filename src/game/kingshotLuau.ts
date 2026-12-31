@@ -20,6 +20,33 @@ import {
   getBuildingScaffoldBox,
   TOWER_TIMER_MULTIPLIERS,
 } from './constructionTimers';
+import { INTERIOR_FURNITURE } from './buildingInteriors';
+import { PLOT_DEFINITIONS, RESOURCE_PLOT_SPECS } from './kingdomState';
+
+/** Tabelas do cartão "Produção automática", geradas dos mesmos dados que a web usa. */
+function buildLuaProductionTables(): string {
+  const prod = (p: { food: number; gold: number }) => `{ food = ${p.food}, gold = ${p.gold} }`;
+  const plots = PLOT_DEFINITIONS.map((d) => `\t\t${d.id} = ${prod(d.baseProduction)},`);
+  const resources = Object.values(RESOURCE_PLOT_SPECS).map(
+    (r) => `\t\t${r.kind} = ${prod(r.baseProduction)},`
+  );
+  const furniture = Object.entries(INTERIOR_FURNITURE).map(([kind, items]) => {
+    const rows = items.map(
+      (i) =>
+        `{ id = "${i.id}", startLv = ${i.startLevel}, maxLv = ${i.maxLevel}, food = ${i.foodPerMinPerLv}, gold = ${i.goldPerMinPerLv} }`
+    );
+    return `\t\t${kind} = { ${rows.join(', ')} },`;
+  });
+  return `local PLOT_PROD = {
+${plots.join('\n')}
+\t}
+\tlocal RESOURCE_PROD = {
+${resources.join('\n')}
+\t}
+\tlocal FURNITURE_PROD = {
+${furniture.join('\n')}
+\t}`;
+}
 
 function buildLuaScaffoldHelper(): string {
   const kinds = ['keep', 'greathall', 'barracks', 'kitchen', 'windmill', 'sawmill', 'smelter', 'tower', 'cottage'];
@@ -2860,11 +2887,14 @@ end
 
 -- Evolves the player's own frontier wall right alongside their Castle (centro)!
 rebuildCastleWall = function(keepLevel)
-	local targetTier = math.max(1, getVisualTier(keepLevel))
-	if currentWallTier == targetTier and localKingdom:FindFirstChild("CastleWall") then
+	-- Como na web: cerca no nível 1 e muralha de pedra a partir do Castelo 2
+	local targetTier = keepLevel >= 2 and math.max(2, getVisualTier(keepLevel)) or 1
+	-- A cor por nível do Castelo também muda a muralha, mesmo com o mesmo desenho
+	local wallKey = targetTier * 10 + PREFABS._tier
+	if currentWallTier == wallKey and localKingdom:FindFirstChild("CastleWall") then
 		return
 	end
-	currentWallTier = targetTier
+	currentWallTier = wallKey
 	local existingWall = localKingdom:FindFirstChild("CastleWall")
 	if existingWall then
 		cleanupFolderRefs(existingWall)
@@ -3973,24 +4003,27 @@ end
 -- (4-offset dark-espresso outer ink contour + selective structural edge ink bars + exact 8-corner perspective fit!)
 local getClientProductionSummary
 do
-	local CLIENT_PROD_BASE = {
-		keep      = { food = 12, gold = 45 },
-		kitchen   = { food = 38, gold = 10 },
-		cottage   = { food = 0,  gold = 18 },
-		windmill  = { food = 52, gold = 8  },
-		greathall = { food = 16, gold = 38 },
-		sawmill   = { food = 12, gold = 30 },
-		smelter   = { food = 0,  gold = 58 },
-		barracks  = { food = 0,  gold = 14 },
-	}
+	-- Produção por minuto igual à que o servidor paga (gerada de kingdomState.ts)
+	${buildLuaProductionTables()}
 	getClientProductionSummary = function(def, st, level)
 		local lv = math.max(1, level or 1)
-		local effKind = (def.customizableResource and st and st.resourceKind) or def.kind
-		local base = CLIENT_PROD_BASE[effKind]
-		if base then
-			local mult = 1 + (lv - 1) * 0.16
+		local base = def.prod
+		if def.customizableResource and st and st.resourceKind then
+			base = RESOURCE_PROD[st.resourceKind] or base
+		end
+		if base and (base.food > 0 or base.gold > 0) then
+			local mult = 1 + (lv - 1) * 0.22
 			local f = math.floor(base.food * mult + 0.5)
 			local g = math.floor(base.gold * mult + 0.5)
+			-- Móveis evoluídos também pagam (só na construção já pronta)
+			local furniture = FURNITURE_PROD[def.kind]
+			if furniture and st and (st.level or 0) > 0 and typeof(st.furnitureLevels) == "table" then
+				for _, fs in ipairs(furniture) do
+					local fLv = math.max(fs.startLv, math.min(fs.maxLv, math.floor(tonumber(st.furnitureLevels[fs.id]) or fs.startLv)))
+					f += (fLv - fs.startLv) * fs.food
+					g += (fLv - fs.startLv) * fs.gold
+				end
+			end
 			local parts = {}
 			if f > 0 then table.insert(parts, "+" .. tostring(f) .. " Comida/m") end
 			if g > 0 then table.insert(parts, "+" .. tostring(g) .. " Ouro/m") end
@@ -4000,6 +4033,9 @@ do
 			return "Defesa ativa · " .. tName .. " · Alcance e dano melhoram por nível"
 		end
 		return "Evolução do reino · Faixa Nv " .. getBandLabelForTargetLevel(lv)
+	end
+	for id, prod in pairs(PLOT_PROD) do
+		if PLOT_DEFS[id] then PLOT_DEFS[id].prod = prod end
 	end
 end
 
