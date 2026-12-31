@@ -66,6 +66,10 @@ test('Kingshot starter & expanded .rbxlx support 25 levels, 5 visual tiers, Cast
   assert.ok(starterXml.includes('freeCamApi.zoom'));
   // Zoom de dois dedos próprio: o ponto entre os dedos fica parado (o TouchPinch antigo saltava)
   assert.ok(starterXml.includes('freeCamApi.pinch'));
+  // A barra do topo começa depois dos botões do Roblox, e o jogo fica travado deitado
+  assert.ok(starterXml.includes('Enum.ScreenInsets.TopbarSafeInsets'));
+  assert.ok(starterXml.includes('<token name="ScreenOrientation">2</token>'));
+  assert.ok(starterXml.includes('Enum.ScreenOrientation.LandscapeSensor'));
   assert.ok(
     starterXml.includes('modalBg.Active = true'),
     'Modal backdrop must sink clicks in Roblox'

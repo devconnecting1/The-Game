@@ -22,6 +22,8 @@ App web que mostra o reino em 3D e gera o lugar do Roblox (`.rbxlx`).
   no Roblox; menos pixels e sombra menor na web.
 - **Só na horizontal:** no Roblox, `ScreenOrientation = LandscapeSensor`; na web, um aviso
   pede para girar o aparelho.
+- **Barra do topo (Roblox):** começa depois dos botões oficiais e do recorte da câmera do
+  celular, medindo a faixa livre (`ScreenInsets.TopbarSafeInsets`).
 
 ## Mapa do Mundo
 

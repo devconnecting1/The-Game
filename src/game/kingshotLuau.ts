@@ -4941,6 +4941,25 @@ local tropasBtn = makeActionBtn("Tropas", Color3.fromRGB(214, 201, 165), Color3.
 
 -- Dynamically dock the resource bar right next to Roblox's official topbar buttons
 -- and align Tropas cleanly at the far top-right corner across PC, Tablet & Mobile.
+-- Uma ScreenGui invisível ocupa só a faixa livre do topo (fora dos botões do Roblox e do
+-- recorte da câmera do celular): medir por ela evita a barra entrar atrás dos botões
+local topbarFree = Instance.new("Frame")
+do
+	local ok = pcall(function()
+		local probeGui = Instance.new("ScreenGui")
+		probeGui.Name = "KingshotAreaLivre"
+		probeGui.ResetOnSpawn = false
+		probeGui.ScreenInsets = Enum.ScreenInsets.TopbarSafeInsets
+		topbarFree.Size = UDim2.fromScale(1, 1)
+		topbarFree.BackgroundTransparency = 1
+		topbarFree.Parent = probeGui
+		probeGui.Parent = player:WaitForChild("PlayerGui")
+	end)
+	if not ok then
+		logWarn("TopbarSafeInsets indisponível: usando TopbarInset")
+	end
+end
+
 local visitBannerRef = nil
 local function layoutTopHud()
 	local camObj = Workspace.CurrentCamera
@@ -4974,6 +4993,16 @@ local function layoutTopHud()
 		rightSafe = math.max(12, math.floor(vpW - insetRect.Max.X) + 8)
 	end
 
+	-- A faixa livre medida na mesma tela do HUD manda; o cálculo acima fica de reserva
+	if topbarFree.AbsoluteSize.X > 200 then
+		local left = topbarFree.AbsolutePosition.X - gui.AbsolutePosition.X
+		local right = left + topbarFree.AbsoluteSize.X
+		local screenW = gui.AbsoluteSize.X > 0 and gui.AbsoluteSize.X or vpW
+		leftOccupied = math.max(0, left)
+		rightSafe = math.max(12, math.floor(screenW - right) + 8)
+		vpW = screenW
+	end
+
 	local pillH = math.clamp(math.floor(topH - 14), 40, 48)
 	local barX = math.floor(leftOccupied + 8)
 	local barY = math.max(6, math.floor(topH - pillH - 2))
@@ -4997,6 +5026,9 @@ end
 
 layoutTopHud()
 task.defer(layoutTopHud)
+-- Os botões do Roblox mudam (voz, chat, girar o celular): a barra se ajusta junto
+topbarFree:GetPropertyChangedSignal("AbsolutePosition"):Connect(layoutTopHud)
+topbarFree:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutTopHud)
 do
 	local okTopSig, errTopSig = pcall(function()
 		GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(layoutTopHud)
