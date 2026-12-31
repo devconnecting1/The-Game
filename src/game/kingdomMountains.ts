@@ -72,14 +72,16 @@ function addCrag(
     canCollide: false,
   });
   if (!bevelled) return;
-  // Segundo bloco girado e um pouco mais baixo: contorno irregular, em facetas
-  const step = Math.min(3.2, (top - MTN_BASE_Y) * 0.12);
-  const turn = yaw + 0.66;
-  b.boxOn(`${name}Facet`, x, MTN_BASE_Y, z, w * 0.78, top - step - MTN_BASE_Y, d * 0.78, t.sideAlt, 'smoothPlastic', {
+  // Degrau mais baixo saindo de um dos lados: quebra o formato de caixa
+  const shelfTop = MTN_BASE_Y + (top - MTN_BASE_Y) * 0.56;
+  const flip = hash2(Math.round(x), Math.round(z), 23) > 0.5 ? 1 : -1;
+  const [fx, fz] = localFrame(x, z, yaw)(w * 0.28 * flip, d * 0.26);
+  const turn = yaw + 0.5 * flip;
+  b.boxOn(`${name}Facet`, fx, MTN_BASE_Y, fz, w * 0.56, shelfTop - MTN_BASE_Y, d * 0.56, t.sideAlt, 'smoothPlastic', {
     rotation: [0, turn, 0],
     canCollide: false,
   });
-  b.boxOn(`${name}FacetTop`, x, top - step, z, w * 0.76, 1, d * 0.76, t.bevel, 'smoothPlastic', {
+  b.boxOn(`${name}FacetTop`, fx, shelfTop, fz, w * 0.52, 1.4, d * 0.52, t.top, 'smoothPlastic', {
     rotation: [0, turn, 0],
     canCollide: false,
   });
@@ -202,7 +204,7 @@ export function addMassif(
   // Pedras soltas no pé
   for (let i = 0; i < 3; i++) {
     const u = -0.3 + i * 0.28 + (hash2(seed, i, 41) - 0.5) * 0.1;
-    const v = i === 1 ? -0.38 : 0.38;
+    const v = i === 1 ? -0.48 : 0.48;
     const [rx, rz] = at(sx * u, sz * v);
     addBoulder(b, `${prefix}Rock`, rx, rz, Math.min(sx, sz) * (0.11 + i * 0.025), seed + i, i === 1 ? t.bevel : t.top);
   }
@@ -363,11 +365,11 @@ function addMist(b: PartBuilder): void {
   const far = 900;
   // [recuo a partir da borda, altura, transparência]
   const layers: Array<[number, number, number]> = [
-    [12, 15, 0.72],
-    [32, 21, 0.62],
-    [56, 27, 0.5],
-    [84, 33, 0.38],
-    [116, 39, 0.16],
+    [10, 16, 0.64],
+    [30, 22, 0.52],
+    [54, 28, 0.4],
+    [82, 34, 0.28],
+    [114, 40, 0.1],
   ];
   layers.forEach(([off, y, transparency], i) => {
     const name = `Mist${i + 1}`;
