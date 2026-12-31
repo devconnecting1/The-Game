@@ -337,7 +337,8 @@ function inkThickness(p: ScenePartSpec): number {
   const [sx, sy, sz] = p.size;
   const maxDim = Math.max(sx, sy, sz);
   if (maxDim < 1.1 || sy <= 0.45) return 0;
-  if (p.name.startsWith('Mtn')) return 0.3;
+  // Montanhas sem traço: cada rocha é montada com várias peças e as emendas apareceriam
+  if (/^(HorizonMtn|FlankMtn|BackRidge)/.test(p.name)) return 0;
   if (p.name.startsWith('Valley') || p.name.startsWith('Foothill')) return 0;
   return Math.min(0.13, Math.max(0.05, Math.min(sx, sy, sz) * 0.1));
 }
@@ -678,7 +679,7 @@ export const BaseplateViewport: React.FC<BaseplateViewportProps> = ({
     sun.shadow.camera.near = 25;
     sun.shadow.camera.far = 520;
     sun.shadow.bias = -0.0005;
-    sun.shadow.normalBias = 0.14;
+    sun.shadow.normalBias = 0.5;
     scene.add(sun);
 
     const rim = new THREE.DirectionalLight(srgb(initCycle.rimColor), initCycle.rimIntensity);

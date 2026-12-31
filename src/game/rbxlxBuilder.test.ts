@@ -1048,22 +1048,40 @@ test('All 24 plots have stepped stone foundations connected flush to entrance ro
 });
 
 test('Zero trees, canopies, shrubs, rocks, fallen logs, or flowers clip into mountains or walls', () => {
+  // Pegada no chão levando em conta a rotação inteira (as rochas usam rampas deitadas)
   const obb = (p: ScenePartSpec) => {
-    const ry = p.rotation?.[1] ?? 0;
-    const c = Math.cos(ry);
-    const s = Math.sin(ry);
+    const [rx, ry, rz] = p.rotation ?? [0, 0, 0];
+    const axes = (
+      [
+        [p.size[0] / 2, 0, 0],
+        [0, p.size[1] / 2, 0],
+        [0, 0, p.size[2] / 2],
+      ] as Array<[number, number, number]>
+    ).map(([x0, y0, z0]) => {
+      // Rz · Ry · Rx, a mesma ordem da web e do .rbxlx
+      const y1 = y0 * Math.cos(rx) - z0 * Math.sin(rx);
+      const z1 = y0 * Math.sin(rx) + z0 * Math.cos(rx);
+      const x2 = x0 * Math.cos(ry) + z1 * Math.sin(ry);
+      const z2 = -x0 * Math.sin(ry) + z1 * Math.cos(ry);
+      return [x2 * Math.cos(rz) - y1 * Math.sin(rz), x2 * Math.sin(rz) + y1 * Math.cos(rz), z2];
+    });
+    const vertical = [...axes].sort((m, n) => Math.abs(n[1]) / Math.hypot(...n) - Math.abs(m[1]) / Math.hypot(...m))[0];
+    const [first, second] = axes.filter((axis) => axis !== vertical);
+    const h1 = Math.hypot(first[0], first[2]);
+    const h2 = Math.hypot(second[0], second[2]);
+    const half = Math.abs(vertical[1]);
     return {
       p,
       cx: p.position[0],
       cz: p.position[2],
-      hx: p.size[0] / 2,
-      hz: p.size[2] / 2,
-      ux: c,
-      uz: -s,
-      vx: s,
-      vz: c,
-      minY: p.position[1] - p.size[1] / 2,
-      maxY: p.position[1] + p.size[1] / 2,
+      hx: h1,
+      hz: h2,
+      ux: first[0] / h1,
+      uz: first[2] / h1,
+      vx: second[0] / h2,
+      vz: second[2] / h2,
+      minY: p.position[1] - half,
+      maxY: p.position[1] + half,
     };
   };
   const overlap = (a: ReturnType<typeof obb>, b: ReturnType<typeof obb>) => {

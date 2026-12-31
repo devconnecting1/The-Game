@@ -1,9 +1,10 @@
 /**
  * Montanhas de desenho, o planalto que fecha o vale e a neblina atrás dele.
  *
- * Cada montanha é um conjunto de rochas grandes em degraus: paredes azuladas,
- * topo claro e plano com a beirada chanfrada e pedras soltas no pé. Tudo é feito
- * de caixas, rampas e discos, que existem igual na web e no Roblox.
+ * Cada montanha é feita de poucas rochas grandes com contorno irregular (caixas
+ * mais rampas deitadas nos cantos), paredes azuladas, topo claro chanfrado e
+ * contrafortes inclinados. Quanto mais longe do vale, mais a cor some na névoa.
+ * Tudo usa caixas, rampas e discos, que existem igual na web e no Roblox.
  */
 import { hash2, KPAL, type PartBuilder, type RGB } from './sceneTypes';
 
@@ -44,13 +45,145 @@ const TONES: RockTones[] = [
   { side: [0.21, 0.31, 0.43], sideAlt: [0.29, 0.4, 0.51], top: [0.92, 0.86, 0.72], bevel: [0.8, 0.75, 0.63] },
 ];
 
+const MIST_COLOR: RGB = [0.68, 0.78, 0.87];
+
+/** 0 na beira do vale, perto de 1 lá no horizonte: quanto a névoa apaga a cor. */
+function haze(x: number, z: number): number {
+  const e = VALLEY_EDGE;
+  const west = z <= e.step ? e.westUpper : e.westLower;
+  const east = z <= e.step ? e.eastUpper : e.eastLower;
+  const out = Math.max(west - x, x - east, e.north - z, z - e.south, 0);
+  return Math.min(0.9, Math.max(0, (out - 22) / 130));
+}
+
+function fade(color: RGB, k: number): RGB {
+  return [
+    color[0] + (MIST_COLOR[0] - color[0]) * k,
+    color[1] + (MIST_COLOR[1] - color[1]) * k,
+    color[2] + (MIST_COLOR[2] - color[2]) * k,
+  ];
+}
+
 function localFrame(x: number, z: number, yaw: number) {
   const c = Math.cos(yaw);
   const s = Math.sin(yaw);
   return (u: number, v: number): [number, number] => [x + u * c + v * s, z - u * s + v * c];
 }
 
-/** Uma rocha grande: paredes retas, topo plano claro e beirada chanfrada. */
+type Point = [number, number];
+
+/**
+ * Canto triangular deitado: uma rampa virada de lado. `d` é o ângulo reto e
+ * `a` e `c` são as outras duas pontas, todas no plano do chão.
+ */
+function addCorner(
+  b: PartBuilder,
+  name: string,
+  d: Point,
+  a: Point,
+  c: Point,
+  y0: number,
+  h: number,
+  color: RGB
+): void {
+  const ax = a[0] - d[0];
+  const az = a[1] - d[1];
+  const cx = c[0] - d[0];
+  const cz = c[1] - d[1];
+  const la = Math.hypot(ax, az);
+  const lc = Math.hypot(cx, cz);
+  const s = ax * cz - az * cx >= 0 ? 1 : -1;
+  b.box(name, d[0] + (ax + cx) / 2, y0 + h / 2, d[1] + (az + cz) / 2, h, la, lc, color, 'smoothPlastic', {
+    rotation: [Math.atan2(az / la, (-s * ax) / la), 0, (s * Math.PI) / 2],
+    shape: 'wedge',
+    canCollide: false,
+  });
+}
+
+/** Contorno de oito lados: os quatro cantos são cortados em tamanhos diferentes. */
+interface Outline {
+  hw: number;
+  hd: number;
+  front: number;
+  back: number;
+  cuts: [number, number, number, number];
+}
+
+function rockOutline(w: number, d: number, seed: number): Outline {
+  const r = (i: number) => hash2(seed, i, 509);
+  return {
+    hw: w / 2,
+    hd: d / 2,
+    front: d * (0.12 + r(1) * 0.33),
+    back: d * (0.12 + r(2) * 0.33),
+    cuts: [0, 1, 2, 3].map((i) => w * Math.max(0.02, r(3 + i) * 0.48 - 0.04)) as Outline['cuts'],
+  };
+}
+
+/** Um bloco de rocha com o contorno irregular, do chão `y0` até `y0 + h`. */
+function addPrism(
+  b: PartBuilder,
+  name: string,
+  x: number,
+  z: number,
+  yaw: number,
+  o: Outline,
+  scale: number,
+  y0: number,
+  h: number,
+  color: RGB,
+  canCollide: boolean
+): void {
+  const at = localFrame(x, z, yaw);
+  const hw = o.hw * scale;
+  const hd = o.hd * scale;
+  const f = o.front * scale;
+  const g = o.back * scale;
+  const [fl, fr, bl, br] = o.cuts.map((c) => c * scale);
+  const slab = (u1: number, u2: number, v1: number, v2: number) => {
+    const [px, pz] = at((u1 + u2) / 2, (v1 + v2) / 2);
+    b.boxOn(name, px, y0, pz, u2 - u1, h, v2 - v1, color, 'smoothPlastic', { rotation: [0, yaw, 0], canCollide });
+  };
+  slab(-hw, hw, -hd + f, hd - g);
+  slab(-hw + fl, hw - fr, -hd, -hd + f);
+  slab(-hw + bl, hw - br, hd - g, hd);
+  addCorner(b, name, at(-hw + fl, -hd + f), at(-hw, -hd + f), at(-hw + fl, -hd), y0, h, color);
+  addCorner(b, name, at(hw - fr, -hd + f), at(hw, -hd + f), at(hw - fr, -hd), y0, h, color);
+  addCorner(b, name, at(-hw + bl, hd - g), at(-hw, hd - g), at(-hw + bl, hd), y0, h, color);
+  addCorner(b, name, at(hw - br, hd - g), at(hw, hd - g), at(hw - br, hd), y0, h, color);
+}
+
+/** Face inclinada encostada num dos lados da rocha. */
+function addButtress(
+  b: PartBuilder,
+  name: string,
+  x: number,
+  z: number,
+  yaw: number,
+  o: Outline,
+  side: number,
+  height: number,
+  color: RGB
+): void {
+  const [fl, fr] = o.cuts;
+  const front = side % 4 === 0;
+  const backSide = side % 4 === 2;
+  const along = front || backSide;
+  const length = (along ? o.hw * 2 - fl - fr : o.hd * 2 - o.front - o.back) * 0.8;
+  const depth = Math.min(o.hw, o.hd) * 0.55;
+  const u = along ? (fl - fr) / 2 : (side % 4 === 1 ? -1 : 1) * (o.hw + depth / 2);
+  const v = along ? (front ? -1 : 1) * (o.hd + depth / 2) : (o.front - o.back) / 2;
+  // o lado alto da rampa fica encostado na rocha
+  const turn = front ? 0 : backSide ? Math.PI : side % 4 === 1 ? Math.PI / 2 : -Math.PI / 2;
+  const [px, pz] = localFrame(x, z, yaw)(u, v);
+  b.boxOn(name, px, MTN_BASE_Y, pz, length, height, depth, color, 'smoothPlastic', {
+    rotation: [0, yaw + turn, 0],
+    shape: 'wedge',
+    canCollide: false,
+  });
+}
+
+/** Uma rocha grande: paredes irregulares, topo claro com a beirada em dois níveis. */
 function addCrag(
   b: PartBuilder,
   name: string,
@@ -62,45 +195,22 @@ function addCrag(
   yaw: number,
   side: RGB,
   t: RockTones,
-  bevelled = true
+  detailed = true
 ): void {
-  b.boxOn(name, x, MTN_BASE_Y, z, w, top - MTN_BASE_Y, d, side, 'smoothPlastic', { rotation: [0, yaw, 0] });
-  const bv = bevelled ? Math.max(1.6, Math.min(w, d) * 0.1) : 0;
-  const h = bevelled ? Math.min(2.6, bv * 0.8) : 1.2;
-  b.boxOn(`${name}Top`, x, top, z, w - bv * 2, h, d - bv * 2, t.top, 'smoothPlastic', {
-    rotation: [0, yaw, 0],
-    canCollide: false,
-  });
-  if (!bevelled) return;
-  // Degrau mais baixo saindo de um dos lados: quebra o formato de caixa
-  const shelfTop = MTN_BASE_Y + (top - MTN_BASE_Y) * 0.56;
-  const flip = hash2(Math.round(x), Math.round(z), 23) > 0.5 ? 1 : -1;
-  const [fx, fz] = localFrame(x, z, yaw)(w * 0.28 * flip, d * 0.26);
-  const turn = yaw + 0.5 * flip;
-  b.boxOn(`${name}Facet`, fx, MTN_BASE_Y, fz, w * 0.56, shelfTop - MTN_BASE_Y, d * 0.56, t.sideAlt, 'smoothPlastic', {
-    rotation: [0, turn, 0],
-    canCollide: false,
-  });
-  b.boxOn(`${name}FacetTop`, fx, shelfTop, fz, w * 0.52, 1.4, d * 0.52, t.top, 'smoothPlastic', {
-    rotation: [0, turn, 0],
-    canCollide: false,
-  });
-  for (let i = 0; i < 4; i++) {
-    const a = yaw + (i * Math.PI) / 2;
-    const span = i % 2 === 0 ? w : d;
-    const half = (i % 2 === 0 ? d : w) / 2;
-    b.boxOn(
-      `${name}Bevel`,
-      x - Math.sin(a) * (half - bv / 2),
-      top,
-      z - Math.cos(a) * (half - bv / 2),
-      span - bv,
-      h,
-      bv,
-      t.bevel,
-      'smoothPlastic',
-      { rotation: [0, a, 0], shape: 'wedge', canCollide: false }
-    );
+  const seed = Math.round(x * 31 + z * 17);
+  const k = haze(x, z);
+  const o = rockOutline(w, d, seed);
+  addPrism(b, name, x, z, yaw, o, 1, MTN_BASE_Y, top - MTN_BASE_Y, fade(side, k), true);
+  if (!detailed) {
+    addPrism(b, `${name}Top`, x, z, yaw, o, 0.95, top, 1.8, fade(t.top, k), false);
+    return;
+  }
+  addPrism(b, `${name}Bevel`, x, z, yaw, o, 0.97, top, 1.3, fade(t.bevel, k), false);
+  addPrism(b, `${name}Top`, x, z, yaw, o, 0.86, top + 1.3, 1, fade(t.top, k), false);
+  const first = Math.floor(hash2(seed, 7, 509) * 4);
+  for (let i = 0; i < 2; i++) {
+    const height = (top - MTN_BASE_Y) * (0.5 + hash2(seed, 8 + i, 509) * 0.42);
+    addButtress(b, `${name}Facet`, x, z, yaw, o, first + i * (seed % 2 ? 1 : 2), height, fade(t.sideAlt, k));
   }
 }
 
@@ -109,12 +219,13 @@ function addBoulder(
   b: PartBuilder,
   name: string,
   x: number,
+  ground: number,
   z: number,
   size: number,
   seed: number,
   color: RGB
 ): void {
-  b.boxOn(name, x, -size * 0.25, z, size, size * 0.8, size * 0.9, color, 'smoothPlastic', {
+  b.boxOn(name, x, ground - size * 0.25, z, size, size * 0.8, size * 0.9, color, 'smoothPlastic', {
     rotation: [
       (hash2(seed, 1, 5) - 0.5) * 0.6,
       hash2(seed, 2, 5) * Math.PI,
@@ -124,31 +235,43 @@ function addBoulder(
   });
 }
 
-/** Pontinha de pinheiro no alto de uma rocha. */
-function addSummitPine(
+/** Pinheiro em três camadas, igual aos da vila, para o alto e o pé das rochas. */
+function addRockPine(
   b: PartBuilder,
   name: string,
   x: number,
   baseY: number,
   z: number,
-  size: number,
+  scale: number,
   yaw: number
 ): void {
-  for (let i = 0; i < 4; i++) {
-    const a = yaw + (i * Math.PI) / 2;
-    b.boxOn(
-      name,
-      x - Math.sin(a) * size * 0.14,
-      baseY,
-      z - Math.cos(a) * size * 0.14,
-      size * 0.55,
-      size * 1.5,
-      size * 0.28,
-      i % 2 ? KPAL.pineMid : KPAL.pineDark,
-      'smoothPlastic',
-      { rotation: [0, a, 0], shape: 'wedge', canCollide: false }
-    );
-  }
+  b.boxOn(name, x, baseY, z, 1.2 * scale, 3 * scale, 1.2 * scale, KPAL.trunkDark, 'smoothPlastic', {
+    canCollide: false,
+  });
+  // [altura do pé, largura, altura, cor]
+  const tiers: Array<[number, number, number, RGB]> = [
+    [2.4, 7.4, 4.6, KPAL.pineDark],
+    [5.0, 5.8, 4.2, KPAL.pineMid],
+    [7.6, 4.0, 3.8, KPAL.pineLight],
+  ];
+  tiers.forEach(([y, width, height, color], t) => {
+    const depth = width * 0.34 * scale;
+    for (let i = 0; i < 4; i++) {
+      const a = yaw + t * 0.78 + (i * Math.PI) / 2;
+      b.boxOn(
+        name,
+        x - Math.sin(a) * (depth / 2),
+        baseY + y * scale,
+        z - Math.cos(a) * (depth / 2),
+        width * 0.62 * scale,
+        height * scale,
+        depth,
+        color,
+        'smoothPlastic',
+        { rotation: [0, a, 0], shape: 'wedge', canCollide: false }
+      );
+    }
+  });
 }
 
 /** [u, v, largura, fundo, altura, giro] em fração da pegada */
@@ -156,20 +279,16 @@ type Block = [number, number, number, number, number, number];
 
 const LAYOUTS: Record<MassifKind, Block[]> = {
   peak: [
-    [-0.08, -0.1, 0.6, 0.58, 1.0, 0.12],
-    [0.2, 0.04, 0.44, 0.54, 0.68, -0.3],
-    [-0.14, 0.22, 0.48, 0.38, 0.38, 0.3],
+    [-0.06, -0.06, 0.76, 0.72, 1.0, 0.1],
+    [0.17, 0.15, 0.48, 0.5, 0.52, -0.45],
   ],
   mesa: [
-    [0.0, -0.06, 0.76, 0.64, 0.62, -0.1],
-    [-0.16, -0.14, 0.4, 0.38, 0.9, 0.4],
-    [0.18, 0.22, 0.42, 0.36, 0.3, 0.2],
+    [0.0, -0.02, 0.82, 0.74, 0.62, -0.15],
+    [-0.14, -0.1, 0.48, 0.46, 0.96, 0.5],
   ],
   crags: [
-    [-0.22, -0.04, 0.42, 0.68, 0.84, 0.2],
-    [0.12, -0.1, 0.4, 0.58, 0.6, -0.15],
-    [0.23, 0.19, 0.32, 0.4, 0.4, 0.45],
-    [-0.08, 0.27, 0.34, 0.3, 0.22, -0.4],
+    [-0.15, -0.03, 0.56, 0.78, 0.9, 0.25],
+    [0.18, 0.07, 0.52, 0.64, 0.56, -0.35],
   ],
 };
 
@@ -187,26 +306,50 @@ export function addMassif(
 
   LAYOUTS[kind].forEach(([u, v, w, d, h, turn], i) => {
     const [cx, cz] = at(sx * u, sz * v);
-    const vary = 0.9 + hash2(seed, i, 17) * 0.2;
-    const top = sy * h * vary * 0.82;
+    const vary = 0.82 + hash2(seed, i, 17) * 0.36;
+    const top = sy * h * vary * 0.76;
     const name = `${prefix}${i === 0 ? 'Base' : 'Mid'}`;
-    addCrag(b, name, cx, cz, sx * w * 0.96, sz * d * 0.96, top, yaw + turn, i % 2 ? t.sideAlt : t.side, t);
+    addCrag(b, name, cx, cz, sx * w, sz * d, top, yaw + turn, i % 2 ? t.sideAlt : t.side, t);
     // Um ou outro topo tem pinheiros, para quebrar a repetição
-    if (i === 1 && tone % 3 === 1) {
-      const size = Math.min(sx, sz) * 0.1;
-      const [ax, az] = at(sx * (u - 0.06), sz * v);
-      const [bx, bz] = at(sx * (u + 0.07), sz * (v + 0.05));
-      addSummitPine(b, `${prefix}Tree`, ax, top + 1.6, az, size, yaw);
-      addSummitPine(b, `${prefix}Tree`, bx, top + 1.6, bz, size * 0.75, yaw + 0.6);
+    if (i === 0 && tone % 3 === 1) {
+      const gap = Math.min(sx, sz) * 0.09;
+      addRockPine(b, `${prefix}Tree`, cx - gap, top + 2.3, cz, 0.62, yaw);
+      addRockPine(b, `${prefix}Tree`, cx + gap * 0.7, top + 2.3, cz + gap * 0.5, 0.45, yaw + 0.6);
     }
   });
 
-  // Pedras soltas no pé
-  for (let i = 0; i < 3; i++) {
-    const u = -0.3 + i * 0.28 + (hash2(seed, i, 41) - 0.5) * 0.1;
-    const v = i === 1 ? -0.48 : 0.48;
-    const [rx, rz] = at(sx * u, sz * v);
-    addBoulder(b, `${prefix}Rock`, rx, rz, Math.min(sx, sz) * (0.11 + i * 0.025), seed + i, i === 1 ? t.bevel : t.top);
+  addFoot(b, prefix, x, z, sx, sz, t, seed);
+}
+
+/** Pedras caídas e pinheiros no pé, do lado que olha para o vale. */
+function addFoot(
+  b: PartBuilder,
+  prefix: string,
+  x: number,
+  z: number,
+  sx: number,
+  sz: number,
+  t: RockTones,
+  seed: number
+): void {
+  const dx = 7.5 - x;
+  const dz = 50 - z;
+  const len = Math.hypot(dx, dz) || 1;
+  const reach = Math.min(sx, sz) * 0.47;
+  const place = (side: number, out: number): [number, number] => [
+    x + (dx / len) * reach * out - (dz / len) * reach * side,
+    z + (dz / len) * reach * out + (dx / len) * reach * side,
+  ];
+  for (let i = 0; i < 4; i++) {
+    const [px, pz] = place(-0.7 + i * 0.46 + (hash2(seed, i, 41) - 0.5) * 0.2, 0.92 + hash2(seed, i, 43) * 0.2);
+    const size = Math.min(sx, sz) * (0.07 + hash2(seed, i, 47) * 0.11);
+    const ground = isOnHighland(px, pz) ? HIGHLAND_TOP : 0;
+    addBoulder(b, `${prefix}Rock`, px, ground, pz, size, seed + i, fade(i % 2 ? t.bevel : t.top, haze(px, pz)));
+  }
+  for (let i = 0; i < 2; i++) {
+    const [px, pz] = place(-0.35 + i * 0.6, 1.02 + hash2(seed, i, 53) * 0.14);
+    const ground = isOnHighland(px, pz) ? HIGHLAND_TOP : 0;
+    addRockPine(b, `${prefix}Tree`, px, ground, pz, 0.75 + hash2(seed, i, 59) * 0.35, seed + i);
   }
 }
 
@@ -232,20 +375,20 @@ const RIDGE_ROWS: RidgeRow[] = (() => {
   ): RidgeRow => ({ from, to, spacing, width, height, bevel });
   return [
     // Borda do planalto (colada no vale). O sul é baixo para não tapar a câmera.
-    row([e.westUpper - 12, -128], [e.westUpper - 12, 34], 40, 52, 30, true),
-    row([e.westLower - 10, 54], [e.westLower - 10, 236], 40, 52, 28, true),
-    row([e.eastUpper + 12, -128], [e.eastUpper + 12, 34], 40, 52, 30, true),
-    row([e.eastLower + 10, 54], [e.eastLower + 10, 236], 40, 52, 28, true),
-    row([-170, e.south + 14], [186, e.south + 14], 38, 50, 17, true),
+    row([e.westUpper - 22, -124], [e.westUpper - 22, 30], 52, 62, 30, true),
+    row([e.westLower - 18, 60], [e.westLower - 18, 234], 54, 62, 28, true),
+    row([e.eastUpper + 22, -124], [e.eastUpper + 22, 30], 52, 62, 30, true),
+    row([e.eastLower + 18, 60], [e.eastLower + 18, 234], 54, 62, 28, true),
+    row([-168, e.south + 20], [184, e.south + 20], 50, 58, 16, true),
     // Segunda fileira, mais alta
-    row([-250, -205], [260, -205], 60, 82, 30),
-    row([-262, -170], [-262, 260], 62, 78, 28),
-    row([272, -170], [272, 260], 62, 78, 28),
-    row([-250, e.south + 70], [260, e.south + 70], 62, 76, 18),
+    row([-250, -208], [260, -208], 74, 100, 32),
+    row([-268, -166], [-268, 260], 76, 96, 30),
+    row([278, -166], [278, 260], 76, 96, 30),
+    row([-250, e.south + 76], [260, e.south + 76], 76, 92, 18),
     // Horizonte
-    row([-420, -300], [430, -300], 96, 130, 34),
-    row([-384, -230], [-384, 330], 104, 118, 30),
-    row([394, -230], [394, 330], 104, 118, 30),
+    row([-420, -310], [430, -310], 118, 156, 36),
+    row([-394, -230], [-394, 330], 126, 142, 32),
+    row([404, -230], [404, 330], 126, 142, 32),
   ];
 })();
 
@@ -257,9 +400,9 @@ export function backRidgeMassifs(): Array<{ massif: Massif; bevel: boolean; tone
     const count = Math.max(1, Math.round(Math.hypot(dx, dz) / row.spacing));
     for (let i = 0; i <= count; i++) {
       const k = i / count;
-      const vary = 0.72 + hash2(r, i, 311) * 0.62;
+      const vary = 0.62 + hash2(r, i, 311) * 0.78;
       const jx = (hash2(r, i, 313) - 0.5) * row.spacing * 0.3;
-      const jz = (hash2(r, i, 317) - 0.5) * 12;
+      const jz = (hash2(r, i, 317) - 0.5) * 20;
       // o tremor lateral não pode empurrar a borda para dentro do vale
       const along = Math.abs(dx) >= Math.abs(dz);
       out.push({
@@ -333,9 +476,10 @@ export function addHighlands(b: PartBuilder): void {
   for (const { massif, bevel, tone } of backRidgeMassifs()) {
     const [x, z, sx, sy, sz, yaw] = massif;
     const t = TONES[tone];
-    const [ox, oz] = [x + sx * 0.14, z - sz * 0.12];
-    addCrag(b, 'BackRidge', x, z, sx * 0.72, sz * 0.66, sy * 0.66, yaw, t.side, t, bevel);
-    addCrag(b, 'BackRidge', ox, oz, sx * 0.46, sz * 0.46, sy * 0.86 + HIGHLAND_TOP, yaw + 0.55, t.sideAlt, t, bevel);
+    const [ox, oz] = [x + sx * 0.16, z - sz * 0.13];
+    addCrag(b, 'BackRidge', x, z, sx * 0.76, sz * 0.7, sy * 0.66, yaw, t.side, t, bevel);
+    addCrag(b, 'BackRidge', ox, oz, sx * 0.46, sz * 0.48, sy * 0.9 + HIGHLAND_TOP, yaw + 0.75, t.sideAlt, t, bevel);
+    if (bevel) addFoot(b, 'BackRidge', x, z, sx, sz, t, Math.round(x * 13 + z * 7));
   }
 
   // Mata distante: uma bola por copa, barata para celular
@@ -345,7 +489,7 @@ export function addHighlands(b: PartBuilder): void {
     const z = -215 + hash2(i, 2, 401) * 510;
     if (!isOnHighland(x, z)) continue;
     const d = 7 + hash2(i, 3, 401) * 7;
-    b.boxOn('FarTree', x, HIGHLAND_TOP - d * 0.2, z, d, d, d, canopy[i % 3], 'smoothPlastic', {
+    b.boxOn('FarTree', x, HIGHLAND_TOP - d * 0.2, z, d, d, d, fade(canopy[i % 3], haze(x, z)), 'smoothPlastic', {
       shape: 'ball',
       canCollide: false,
     });
@@ -361,35 +505,50 @@ export function addHighlands(b: PartBuilder): void {
  */
 function addMist(b: PartBuilder): void {
   const e = VALLEY_EDGE;
-  const color: RGB = [0.8, 0.86, 0.92];
   const far = 900;
   // [recuo a partir da borda, altura, transparência]
   const layers: Array<[number, number, number]> = [
-    [10, 16, 0.64],
-    [30, 22, 0.52],
-    [54, 28, 0.4],
-    [82, 34, 0.28],
-    [114, 40, 0.1],
+    [14, 13, 0.8],
+    [26, 18, 0.74],
+    [40, 23, 0.68],
+    [56, 28, 0.62],
+    [74, 34, 0.54],
+    [96, 40, 0.44],
+    [122, 46, 0.14],
   ];
   layers.forEach(([off, y, transparency], i) => {
     const name = `Mist${i + 1}`;
-    const x1 = e.westLower - off;
-    const x2 = e.eastLower + off;
-    const z1 = e.north - off;
-    const z2 = e.south + off * 0.6;
     const opts = { canCollide: false, transparency };
+    const north = e.north - off;
+    const south = e.south + off * 0.6;
+    const wu = e.westUpper - off;
+    const wl = e.westLower - off;
+    const eu = e.eastUpper + off;
+    const el = e.eastLower + off;
     const slab = (ax: number, bx: number, az: number, bz: number) =>
-      b.boxOn(name, (ax + bx) / 2, y, (az + bz) / 2, bx - ax, 0.1, bz - az, color, 'smoothPlastic', opts);
-    slab(-far, far, -far, z1);
-    slab(-far, far, z2, far);
-    slab(-far, x1, z1, z2);
-    slab(x2, far, z1, z2);
+      b.boxOn(name, (ax + bx) / 2, y, (az + bz) / 2, bx - ax, 0.1, bz - az, MIST_COLOR, 'smoothPlastic', opts);
+    slab(-far, far, -far, north);
+    slab(-far, far, south, far);
+    slab(-far, wu, north, e.step);
+    slab(eu, far, north, e.step);
+    slab(-far, wl, e.step, south);
+    slab(el, far, e.step, south);
     // Borda em bolhas, para não aparecer uma linha reta
-    const puffs = (from: [number, number], to: [number, number], side: number) => {
-      const len = Math.hypot(to[0] - from[0], to[1] - from[1]);
-      const count = Math.max(1, Math.round(len / 30));
+    const outline: Point[] = [
+      [wu, north],
+      [eu, north],
+      [eu, e.step],
+      [el, e.step],
+      [el, south],
+      [wl, south],
+      [wl, e.step],
+      [wu, e.step],
+    ];
+    outline.forEach((from, side) => {
+      const to = outline[(side + 1) % outline.length];
+      const count = Math.max(1, Math.round(Math.hypot(to[0] - from[0], to[1] - from[1]) / 34));
       for (let k = 0; k <= count; k++) {
-        const d = 34 + hash2(i * 7 + side, k, 701) * 30;
+        const d = 34 + hash2(i * 9 + side, k, 701) * 36;
         b.boxOn(
           name,
           from[0] + ((to[0] - from[0]) * k) / count,
@@ -398,15 +557,11 @@ function addMist(b: PartBuilder): void {
           d,
           0.1,
           d,
-          color,
+          MIST_COLOR,
           'smoothPlastic',
           { ...opts, shape: 'cylinder' }
         );
       }
-    };
-    puffs([x1, z1], [x2, z1], 0);
-    puffs([x2, z1], [x2, z2], 1);
-    puffs([x2, z2], [x1, z2], 2);
-    puffs([x1, z2], [x1, z1], 3);
+    });
   });
 }
