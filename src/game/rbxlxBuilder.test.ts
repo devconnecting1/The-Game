@@ -854,7 +854,7 @@ test('terrain meadow slabs, lowered clouds, castle flag, and a tower-free Tier-5
 
   // 8. Region street lamps present across Base, Terreno & Globais and daytime bulbs are non-neon frosted glass
   const lampBulbs = starter.parts.filter((p) => p.name.startsWith('LampBulb_'));
-  assert.equal(lampBulbs.length, 15);
+  assert.equal(lampBulbs.length, 20);
   for (const lb of lampBulbs) {
     assert.equal(lb.material, 'smoothPlastic');
     assert.equal(lb.canCollide, false);

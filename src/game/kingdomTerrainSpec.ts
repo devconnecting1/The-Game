@@ -1467,10 +1467,24 @@ export function buildKingdomTerrain(b: PartBuilder): void {
     [198, 160, 1.5, -0.45],
     [158, 192, 1.3, 0.5],
     [-46, 192, 1.3, -0.25],
+    // Pedras no meio do campo, onde as montanhas do fundo não chegam
+    [-116, 82, 1.0, 0.3],
+    [-92, 122, 0.9, -0.4],
+    [-124, 140, 1.15, 0.5],
+    [-112, 178, 1.0, -0.2],
+    [-84, 198, 1.2, 0.35],
+    [-22, 214, 0.9, -0.5],
+    [20, 210, 1.1, 0.25],
+    [78, 208, 1.0, -0.3],
+    [128, 186, 1.2, 0.45],
+    [152, 66, 1.0, -0.35],
+    [136, 82, 0.9, 0.55],
+    [-120, -88, 1.0, 0.2],
+    [126, -84, 1.1, -0.45],
   ];
   for (let i = 0; i < rockClusters.length; i++) {
     const [rx, rz, rs, ryaw, rBaseY] = rockClusters[i];
-    if (!isClearOfMountains(rx, rz, 6.5 * rs) || !isClearOfGlobaisCorridor(rx, rz, 4.5 * rs)) continue;
+    if (!isClearOfMountains(rx, rz, 4.8 * rs) || !isClearOfGlobaisCorridor(rx, rz, 4.5 * rs)) continue;
     if (!isClearOfTown(rx, rz, 4.5 * rs)) continue;
     const baseY = rBaseY !== undefined ? rBaseY : groundTopAt(rx, rz, 0.2);
     addRockCluster(b, rx, rz, rs, baseY, ryaw, i + 1);

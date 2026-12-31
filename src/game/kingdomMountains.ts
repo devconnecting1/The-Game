@@ -1,9 +1,9 @@
 /**
- * Montanhas de desenho e o planalto que fecha o vale.
+ * Montanhas de desenho, o planalto que fecha o vale e a neblina atrás dele.
  *
- * Três formatos (pico, platô e agulhas) e três tons de rocha se alternam para as
- * montanhas não parecerem o mesmo bloco repetido. Tudo é feito de rampas e
- * caixas, que existem igual na web e no Roblox.
+ * Cada montanha é um conjunto de rochas grandes em degraus: paredes azuladas,
+ * topo claro e plano com a beirada chanfrada e pedras soltas no pé. Tudo é feito
+ * de caixas, rampas e discos, que existem igual na web e no Roblox.
  */
 import { hash2, KPAL, type PartBuilder, type RGB } from './sceneTypes';
 
@@ -32,73 +32,74 @@ export function isOnHighland(x: number, z: number): boolean {
 }
 
 interface RockTones {
-  dark: RGB;
-  mid: RGB;
-  light: RGB;
+  side: RGB;
+  sideAlt: RGB;
+  top: RGB;
+  bevel: RGB;
 }
 
 const TONES: RockTones[] = [
-  { dark: KPAL.cliffDark, mid: KPAL.cliffMid, light: KPAL.cliffLight },
-  // Ardósia azulada
-  { dark: [0.38, 0.42, 0.51], mid: [0.5, 0.55, 0.65], light: [0.66, 0.71, 0.8] },
-  // Pedra com musgo
-  { dark: [0.37, 0.43, 0.33], mid: [0.49, 0.56, 0.41], light: [0.64, 0.69, 0.52] },
+  { side: [0.24, 0.33, 0.46], sideAlt: [0.33, 0.43, 0.56], top: [0.89, 0.84, 0.71], bevel: [0.77, 0.74, 0.64] },
+  { side: [0.29, 0.36, 0.47], sideAlt: [0.39, 0.47, 0.58], top: [0.84, 0.81, 0.72], bevel: [0.71, 0.7, 0.65] },
+  { side: [0.21, 0.31, 0.43], sideAlt: [0.29, 0.4, 0.51], top: [0.92, 0.86, 0.72], bevel: [0.8, 0.75, 0.63] },
 ];
-
-const SNOW: RGB = [0.94, 0.96, 0.99];
-
-/** Cumeeira: duas rampas de costas uma para a outra. */
-function addGable(
-  b: PartBuilder,
-  name: string,
-  x: number,
-  baseY: number,
-  z: number,
-  length: number,
-  depth: number,
-  height: number,
-  yaw: number,
-  color: RGB
-): void {
-  for (let i = 0; i < 2; i++) {
-    const a = yaw + i * Math.PI;
-    b.boxOn(
-      name,
-      x - (Math.sin(a) * depth) / 4,
-      baseY,
-      z - (Math.cos(a) * depth) / 4,
-      length,
-      height,
-      depth / 2,
-      color,
-      'smoothPlastic',
-      { rotation: [0, a, 0], shape: 'wedge', canCollide: false }
-    );
-  }
-}
-
-/** Duas cumeeiras cruzadas formam uma ponta. `ridge` é o quanto a crista é comprida. */
-function addSpike(
-  b: PartBuilder,
-  name: string,
-  x: number,
-  baseY: number,
-  z: number,
-  w: number,
-  d: number,
-  h: number,
-  yaw: number,
-  color: RGB,
-  ridge = 0.5
-): void {
-  addGable(b, name, x, baseY, z, w * ridge, d, h, yaw, color);
-  addGable(b, name, x, baseY, z, d * ridge, w, h * 0.9, yaw + Math.PI / 2, color);
-}
 
 function localFrame(x: number, z: number, yaw: number) {
   const c = Math.cos(yaw);
   const s = Math.sin(yaw);
   return (u: number, v: number): [number, number] => [x + u * c + v * s, z - u * s + v * c];
+}
+
+/** Uma rocha grande: paredes retas, topo plano claro e beirada chanfrada. */
+function addCrag(
+  b: PartBuilder,
+  name: string,
+  x: number,
+  z: number,
+  w: number,
+  d: number,
+  top: number,
+  yaw: number,
+  side: RGB,
+  t: RockTones,
+  bevelled = true
+): void {
+  b.boxOn(name, x, MTN_BASE_Y, z, w, top - MTN_BASE_Y, d, side, 'smoothPlastic', { rotation: [0, yaw, 0] });
+  const bv = bevelled ? Math.max(1.6, Math.min(w, d) * 0.1) : 0;
+  const h = bevelled ? Math.min(2.6, bv * 0.8) : 1.2;
+  b.boxOn(`${name}Top`, x, top, z, w - bv * 2, h, d - bv * 2, t.top, 'smoothPlastic', {
+    rotation: [0, yaw, 0],
+    canCollide: false,
+  });
+  if (!bevelled) return;
+  // Segundo bloco girado e um pouco mais baixo: contorno irregular, em facetas
+  const step = Math.min(3.2, (top - MTN_BASE_Y) * 0.12);
+  const turn = yaw + 0.66;
+  b.boxOn(`${name}Facet`, x, MTN_BASE_Y, z, w * 0.78, top - step - MTN_BASE_Y, d * 0.78, t.sideAlt, 'smoothPlastic', {
+    rotation: [0, turn, 0],
+    canCollide: false,
+  });
+  b.boxOn(`${name}FacetTop`, x, top - step, z, w * 0.76, 1, d * 0.76, t.bevel, 'smoothPlastic', {
+    rotation: [0, turn, 0],
+    canCollide: false,
+  });
+  for (let i = 0; i < 4; i++) {
+    const a = yaw + (i * Math.PI) / 2;
+    const span = i % 2 === 0 ? w : d;
+    const half = (i % 2 === 0 ? d : w) / 2;
+    b.boxOn(
+      `${name}Bevel`,
+      x - Math.sin(a) * (half - bv / 2),
+      top,
+      z - Math.cos(a) * (half - bv / 2),
+      span - bv,
+      h,
+      bv,
+      t.bevel,
+      'smoothPlastic',
+      { rotation: [0, a, 0], shape: 'wedge', canCollide: false }
+    );
+  }
 }
 
 /** Pedra solta caída no pé da montanha. */
@@ -111,17 +112,17 @@ function addBoulder(
   seed: number,
   color: RGB
 ): void {
-  b.boxOn(name, x, MTN_BASE_Y + 1.2, z, size, size * 0.85, size * 0.92, color, 'smoothPlastic', {
+  b.boxOn(name, x, -size * 0.25, z, size, size * 0.8, size * 0.9, color, 'smoothPlastic', {
     rotation: [
-      (hash2(seed, 1, 5) - 0.5) * 0.7,
+      (hash2(seed, 1, 5) - 0.5) * 0.6,
       hash2(seed, 2, 5) * Math.PI,
-      (hash2(seed, 3, 5) - 0.5) * 0.7,
+      (hash2(seed, 3, 5) - 0.5) * 0.6,
     ],
     canCollide: false,
   });
 }
 
-/** Pontinha de pinheiro no alto de um platô. */
+/** Pontinha de pinheiro no alto de uma rocha. */
 function addSummitPine(
   b: PartBuilder,
   name: string,
@@ -131,8 +132,44 @@ function addSummitPine(
   size: number,
   yaw: number
 ): void {
-  addSpike(b, name, x, baseY, z, size, size, size * 1.35, yaw, KPAL.pineMid, 0.4);
+  for (let i = 0; i < 4; i++) {
+    const a = yaw + (i * Math.PI) / 2;
+    b.boxOn(
+      name,
+      x - Math.sin(a) * size * 0.14,
+      baseY,
+      z - Math.cos(a) * size * 0.14,
+      size * 0.55,
+      size * 1.5,
+      size * 0.28,
+      i % 2 ? KPAL.pineMid : KPAL.pineDark,
+      'smoothPlastic',
+      { rotation: [0, a, 0], shape: 'wedge', canCollide: false }
+    );
+  }
 }
+
+/** [u, v, largura, fundo, altura, giro] em fração da pegada */
+type Block = [number, number, number, number, number, number];
+
+const LAYOUTS: Record<MassifKind, Block[]> = {
+  peak: [
+    [-0.08, -0.1, 0.6, 0.58, 1.0, 0.12],
+    [0.2, 0.04, 0.44, 0.54, 0.68, -0.3],
+    [-0.14, 0.22, 0.48, 0.38, 0.38, 0.3],
+  ],
+  mesa: [
+    [0.0, -0.06, 0.76, 0.64, 0.62, -0.1],
+    [-0.16, -0.14, 0.4, 0.38, 0.9, 0.4],
+    [0.18, 0.22, 0.42, 0.36, 0.3, 0.2],
+  ],
+  crags: [
+    [-0.22, -0.04, 0.42, 0.68, 0.84, 0.2],
+    [0.12, -0.1, 0.4, 0.58, 0.6, -0.15],
+    [0.23, 0.19, 0.32, 0.4, 0.4, 0.45],
+    [-0.08, 0.27, 0.34, 0.3, 0.22, -0.4],
+  ],
+};
 
 /** Uma montanha inteira, sempre dentro da pegada sx × sz (usada para afastar árvores). */
 export function addMassif(
@@ -146,95 +183,28 @@ export function addMassif(
   const at = localFrame(x, z, yaw);
   const seed = Math.round(x * 13 + z * 7);
 
-  if (kind === 'peak') {
-    addSpike(b, `${prefix}Base`, x, MTN_BASE_Y, z, sx, sz, sy * 0.48, yaw, t.dark, 0.62);
-    const [mx, mz] = at(sx * 0.09, -sz * 0.06);
-    addSpike(b, `${prefix}Mid`, mx, MTN_BASE_Y, mz, sx * 0.68, sz * 0.68, sy * 0.76, yaw + 0.24, t.mid);
-    const [tx, tz] = at(sx * 0.11, -sz * 0.09);
-    const tw = sx * 0.42;
-    const td = sz * 0.42;
-    addSpike(b, `${prefix}Cap`, tx, MTN_BASE_Y, tz, tw, td, sy, yaw - 0.3, t.light);
-    if (sy >= 40) {
-      const k = 0.3;
-      addSpike(
-        b,
-        `${prefix}Snow`,
-        tx,
-        MTN_BASE_Y + sy * (1 - k),
-        tz,
-        tw * k * 1.09,
-        td * k * 1.09,
-        sy * k * 1.02,
-        yaw - 0.3,
-        SNOW
-      );
+  LAYOUTS[kind].forEach(([u, v, w, d, h, turn], i) => {
+    const [cx, cz] = at(sx * u, sz * v);
+    const vary = 0.9 + hash2(seed, i, 17) * 0.2;
+    const top = sy * h * vary * 0.82;
+    const name = `${prefix}${i === 0 ? 'Base' : 'Mid'}`;
+    addCrag(b, name, cx, cz, sx * w * 0.96, sz * d * 0.96, top, yaw + turn, i % 2 ? t.sideAlt : t.side, t);
+    // Um ou outro topo tem pinheiros, para quebrar a repetição
+    if (i === 1 && tone % 3 === 1) {
+      const size = Math.min(sx, sz) * 0.1;
+      const [ax, az] = at(sx * (u - 0.06), sz * v);
+      const [bx, bz] = at(sx * (u + 0.07), sz * (v + 0.05));
+      addSummitPine(b, `${prefix}Tree`, ax, top + 1.6, az, size, yaw);
+      addSummitPine(b, `${prefix}Tree`, bx, top + 1.6, bz, size * 0.75, yaw + 0.6);
     }
-  } else if (kind === 'mesa') {
-    // Platô redondo em degraus: nada de caixa, para não parecer bloco empilhado
-    const r = Math.min(sx, sz);
-    const bh = sy * 0.32;
-    const disc = (name: string, px: number, y: number, pz: number, d: number, h: number, color: RGB) =>
-      b.boxOn(name, px, y, pz, d, h, d, color, 'smoothPlastic', { shape: 'cylinder', canCollide: false });
-    disc(`${prefix}Base`, x, MTN_BASE_Y, z, r * 0.84, bh, t.dark);
-    for (let side = 0; side < 4; side++) {
-      const a = yaw + (side * Math.PI) / 2 + (hash2(seed, side, 3) - 0.5) * 0.5;
-      const run = r * 0.14;
-      const out = r * 0.37 + run / 2;
-      b.boxOn(
-        `${prefix}Crag`,
-        x - Math.sin(a) * out,
-        MTN_BASE_Y,
-        z - Math.cos(a) * out,
-        r * (0.26 + hash2(seed, side, 7) * 0.2),
-        bh * (0.6 + hash2(seed, side, 9) * 0.35),
-        run,
-        t.mid,
-        'smoothPlastic',
-        { rotation: [0, a, 0], shape: 'wedge', canCollide: false }
-      );
-    }
-    const top1 = MTN_BASE_Y + bh;
-    disc(`${prefix}Grass`, x, top1, z, r * 0.8, 0.8, KPAL.grassShade);
-    const [mx, mz] = at(r * 0.07, -r * 0.08);
-    const mh = sy * 0.3;
-    disc(`${prefix}Mid`, mx, top1 + 0.2, mz, r * 0.52, mh, t.mid);
-    const [kx, kz] = at(r * 0.24, r * 0.16);
-    disc(`${prefix}Knob`, kx, top1 + 0.2, kz, r * 0.2, mh * 0.55, t.light);
-    const top2 = top1 + 0.2 + mh;
-    disc(`${prefix}Grass`, mx, top2, mz, r * 0.48, 0.8, KPAL.grassBase);
-    const [tx, tz] = at(r * 0.11, -r * 0.12);
-    const th = sy * 0.2;
-    disc(`${prefix}Cap`, tx, top2 + 0.2, tz, r * 0.28, th, t.light);
-    disc(`${prefix}Grass`, tx, top2 + 0.2 + th, tz, r * 0.25, 0.8, KPAL.grassLight);
-    const pine = r * 0.12;
-    const spots: Array<[number, number, number]> = [
-      [-0.27, 0.16, top1 + 0.8],
-      [-0.14, 0.29, top1 + 0.8],
-      [0.11, -0.12, top2 + th + 1],
-    ];
-    spots.forEach(([u, v, y], i) => {
-      const [px, pz] = at(r * u, r * v);
-      addSummitPine(b, `${prefix}Tree`, px, y, pz, pine * (1 + i * 0.12), yaw + i);
-    });
-  } else {
-    addSpike(b, `${prefix}Base`, x, MTN_BASE_Y, z, sx, sz, sy * 0.32, yaw, t.dark, 0.62);
-    const spires: Array<[number, number, number, number, RGB]> = [
-      [-0.18, 0.08, 0.44, 0.82, t.mid],
-      [0.2, -0.14, 0.36, 1.0, t.light],
-      [0.14, 0.22, 0.32, 0.6, t.mid],
-    ];
-    spires.forEach(([u, v, w, h, color], i) => {
-      const [px, pz] = at(sx * u, sz * v);
-      addSpike(b, `${prefix}Spire`, px, MTN_BASE_Y, pz, sx * w, sz * w, sy * h, yaw + i * 0.55, color, 0.24);
-    });
-  }
+  });
 
   // Pedras soltas no pé
-  for (let i = 0; i < 2; i++) {
-    const u = (hash2(seed, i, 41) - 0.5) * 0.62;
-    const v = (i === 0 ? 1 : -1) * 0.34;
+  for (let i = 0; i < 3; i++) {
+    const u = -0.3 + i * 0.28 + (hash2(seed, i, 41) - 0.5) * 0.1;
+    const v = i === 1 ? -0.38 : 0.38;
     const [rx, rz] = at(sx * u, sz * v);
-    addBoulder(b, `${prefix}Rock`, rx, rz, Math.min(sx, sz) * (0.12 + i * 0.03), seed + i, i ? t.mid : t.light);
+    addBoulder(b, `${prefix}Rock`, rx, rz, Math.min(sx, sz) * (0.11 + i * 0.025), seed + i, i === 1 ? t.bevel : t.top);
   }
 }
 
@@ -244,7 +214,7 @@ interface RidgeRow {
   spacing: number;
   width: number;
   height: number;
-  snow: boolean;
+  bevel: boolean;
 }
 
 /** Fileiras de fundo: fecham o vale e escondem o fim do mapa. */
@@ -256,29 +226,29 @@ const RIDGE_ROWS: RidgeRow[] = (() => {
     spacing: number,
     width: number,
     height: number,
-    snow = false
-  ): RidgeRow => ({ from, to, spacing, width, height, snow });
+    bevel = false
+  ): RidgeRow => ({ from, to, spacing, width, height, bevel });
   return [
     // Borda do planalto (colada no vale). O sul é baixo para não tapar a câmera.
-    row([e.westUpper - 12, -128], [e.westUpper - 12, 34], 40, 52, 30),
-    row([e.westLower - 10, 54], [e.westLower - 10, 236], 40, 52, 28),
-    row([e.eastUpper + 12, -128], [e.eastUpper + 12, 34], 40, 52, 30),
-    row([e.eastLower + 10, 54], [e.eastLower + 10, 236], 40, 52, 28),
-    row([-170, e.south + 14], [186, e.south + 14], 38, 50, 17),
+    row([e.westUpper - 12, -128], [e.westUpper - 12, 34], 40, 52, 30, true),
+    row([e.westLower - 10, 54], [e.westLower - 10, 236], 40, 52, 28, true),
+    row([e.eastUpper + 12, -128], [e.eastUpper + 12, 34], 40, 52, 30, true),
+    row([e.eastLower + 10, 54], [e.eastLower + 10, 236], 40, 52, 28, true),
+    row([-170, e.south + 14], [186, e.south + 14], 38, 50, 17, true),
     // Segunda fileira, mais alta
-    row([-250, -205], [260, -205], 60, 82, 54, true),
-    row([-262, -170], [-262, 260], 62, 78, 46, true),
-    row([272, -170], [272, 260], 62, 78, 46, true),
-    row([-250, e.south + 70], [260, e.south + 70], 62, 76, 24),
+    row([-250, -205], [260, -205], 60, 82, 30),
+    row([-262, -170], [-262, 260], 62, 78, 28),
+    row([272, -170], [272, 260], 62, 78, 28),
+    row([-250, e.south + 70], [260, e.south + 70], 62, 76, 18),
     // Horizonte
-    row([-420, -300], [430, -300], 96, 130, 66, true),
-    row([-384, -230], [-384, 330], 104, 118, 50),
-    row([394, -230], [394, 330], 104, 118, 50),
+    row([-420, -300], [430, -300], 96, 130, 34),
+    row([-384, -230], [-384, 330], 104, 118, 30),
+    row([394, -230], [394, 330], 104, 118, 30),
   ];
 })();
 
-export function backRidgeMassifs(): Array<{ massif: Massif; snow: boolean; tone: number }> {
-  const out: Array<{ massif: Massif; snow: boolean; tone: number }> = [];
+export function backRidgeMassifs(): Array<{ massif: Massif; bevel: boolean; tone: number }> {
+  const out: Array<{ massif: Massif; bevel: boolean; tone: number }> = [];
   RIDGE_ROWS.forEach((row, r) => {
     const dx = row.to[0] - row.from[0];
     const dz = row.to[1] - row.from[1];
@@ -299,7 +269,7 @@ export function backRidgeMassifs(): Array<{ massif: Massif; snow: boolean; tone:
           row.width * (0.85 + hash2(r, i, 337) * 0.3),
           hash2(r, i, 347) * Math.PI,
         ],
-        snow: row.snow && vary > 1.02,
+        bevel: row.bevel,
         tone: Math.floor(hash2(r, i, 349) * 3),
       });
     }
@@ -358,34 +328,19 @@ export function addHighlands(b: PartBuilder): void {
     );
   }
 
-  for (const { massif, snow, tone } of backRidgeMassifs()) {
+  for (const { massif, bevel, tone } of backRidgeMassifs()) {
     const [x, z, sx, sy, sz, yaw] = massif;
     const t = TONES[tone];
-    addSpike(b, 'BackRidge', x, MTN_BASE_Y, z, sx, sz, sy * 0.74, yaw, t.dark, 0.58);
-    addSpike(b, 'BackRidge', x + sx * 0.08, MTN_BASE_Y, z - sz * 0.06, sx * 0.5, sz * 0.5, sy + HIGHLAND_TOP, yaw + 0.5, t.mid);
-    if (snow) {
-      const k = 0.3;
-      const top = sy + HIGHLAND_TOP;
-      addSpike(
-        b,
-        'BackRidgeSnow',
-        x + sx * 0.08,
-        MTN_BASE_Y + top * (1 - k),
-        z - sz * 0.06,
-        sx * 0.5 * k * 1.09,
-        sz * 0.5 * k * 1.09,
-        top * k * 1.02,
-        yaw + 0.5,
-        SNOW
-      );
-    }
+    const [ox, oz] = [x + sx * 0.14, z - sz * 0.12];
+    addCrag(b, 'BackRidge', x, z, sx * 0.72, sz * 0.66, sy * 0.66, yaw, t.side, t, bevel);
+    addCrag(b, 'BackRidge', ox, oz, sx * 0.46, sz * 0.46, sy * 0.86 + HIGHLAND_TOP, yaw + 0.55, t.sideAlt, t, bevel);
   }
 
   // Mata distante: uma bola por copa, barata para celular
   const canopy: RGB[] = [KPAL.pineDark, KPAL.pineMid, [0.24, 0.48, 0.25]];
-  for (let i = 0; i < 400; i++) {
-    const x = -330 + hash2(i, 1, 401) * 680;
-    const z = -240 + hash2(i, 2, 401) * 540;
+  for (let i = 0; i < 260; i++) {
+    const x = -270 + hash2(i, 1, 401) * 560;
+    const z = -215 + hash2(i, 2, 401) * 510;
     if (!isOnHighland(x, z)) continue;
     const d = 7 + hash2(i, 3, 401) * 7;
     b.boxOn('FarTree', x, HIGHLAND_TOP - d * 0.2, z, d, d, d, canopy[i % 3], 'smoothPlastic', {
@@ -393,4 +348,63 @@ export function addHighlands(b: PartBuilder): void {
       canCollide: false,
     });
   }
+
+  addMist(b);
+}
+
+/**
+ * Neblina atrás das montanhas: camadas cada vez mais fechadas até não se ver o
+ * fim do mapa. A névoa do Roblox (Atmosphere) vale pela distância até a câmera e
+ * deixaria a vila esbranquiçada, por isso aqui são peças com transparência.
+ */
+function addMist(b: PartBuilder): void {
+  const e = VALLEY_EDGE;
+  const color: RGB = [0.8, 0.86, 0.92];
+  const far = 900;
+  // [recuo a partir da borda, altura, transparência]
+  const layers: Array<[number, number, number]> = [
+    [12, 15, 0.72],
+    [32, 21, 0.62],
+    [56, 27, 0.5],
+    [84, 33, 0.38],
+    [116, 39, 0.16],
+  ];
+  layers.forEach(([off, y, transparency], i) => {
+    const name = `Mist${i + 1}`;
+    const x1 = e.westLower - off;
+    const x2 = e.eastLower + off;
+    const z1 = e.north - off;
+    const z2 = e.south + off * 0.6;
+    const opts = { canCollide: false, transparency };
+    const slab = (ax: number, bx: number, az: number, bz: number) =>
+      b.boxOn(name, (ax + bx) / 2, y, (az + bz) / 2, bx - ax, 0.4, bz - az, color, 'smoothPlastic', opts);
+    slab(-far, far, -far, z1);
+    slab(-far, far, z2, far);
+    slab(-far, x1, z1, z2);
+    slab(x2, far, z1, z2);
+    // Borda em bolhas, para não aparecer uma linha reta
+    const puffs = (from: [number, number], to: [number, number], side: number) => {
+      const len = Math.hypot(to[0] - from[0], to[1] - from[1]);
+      const count = Math.max(1, Math.round(len / 30));
+      for (let k = 0; k <= count; k++) {
+        const d = 34 + hash2(i * 7 + side, k, 701) * 30;
+        b.boxOn(
+          name,
+          from[0] + ((to[0] - from[0]) * k) / count,
+          y + 0.45 + (k % 3) * 0.12,
+          from[1] + ((to[1] - from[1]) * k) / count,
+          d,
+          0.3,
+          d,
+          color,
+          'smoothPlastic',
+          { ...opts, shape: 'cylinder' }
+        );
+      }
+    };
+    puffs([x1, z1], [x2, z1], 0);
+    puffs([x2, z1], [x2, z2], 1);
+    puffs([x2, z2], [x1, z2], 2);
+    puffs([x1, z2], [x1, z1], 3);
+  });
 }

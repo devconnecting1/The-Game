@@ -135,6 +135,7 @@ function serializePart(part: ScenePartSpec): string {
     part.name.startsWith('FarTree') ||
     part.name.startsWith('HighlandShelf') ||
     part.name.startsWith('Farm') ||
+    part.name.startsWith('Mist') ||
     maxDim <= 2.4;
   const isFlatGround =
     !part.plotId &&
