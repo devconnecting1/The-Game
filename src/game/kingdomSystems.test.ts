@@ -624,7 +624,7 @@ function analyzeLuauScopes(src: string) {
   const ROBLOX_GLOBALS = new Set([
     'game', 'workspace', 'Workspace', 'script', 'Instance', 'Vector3', 'Vector2', 'CFrame',
     'Color3', 'UDim2', 'UDim', 'Enum', 'TweenInfo', 'NumberSequence', 'ColorSequence', 'Ray',
-    'RaycastParams', 'Rect', 'Font', 'BrickColor', 'task', 'os', 'math', 'string', 'table',
+    'RaycastParams', 'Rect', 'Font', 'BrickColor', 'Random', 'task', 'os', 'math', 'string', 'table',
     'pairs', 'ipairs', 'next', 'type', 'typeof', 'tonumber', 'tostring', 'pcall', 'xpcall',
     'error', 'warn', 'print', 'assert', 'select', 'unpack', 'rawget', 'rawset', 'rawequal',
     'setmetatable', 'getmetatable', 'require', 'debug', '_G', 'shared', 'tick', 'time',
