@@ -1067,9 +1067,16 @@ export function buildKingdomTerrain(b: PartBuilder): void {
   // Continuous East-West cobblestone avenue seamlessly linking Globais (west) <-> Terreno (east)
   addAxisRoad(b, -116, 132, 122, 132, outerW, 'OuterAve', { cobblestone: true });
   // As pontas terminam numa pracinha com placa, em vez de cortar no meio do gramado
-  for (const [ex, sx, turn] of [[-116, -122.6, 0.5], [122, 128.6, -0.5]]) {
-    addSingleRoadCap(b, 'OuterAve', ex, 132, 10, 0, 0.012);
-    addRoadSign(b, sx, 126.5, turn);
+  // Encostada na ponta, sem sobrepor a avenida (sem faces brigando)
+  for (const [end, dir] of [[-116, -1], [122, 1]]) {
+    const layer = (part: string, y: number, h: number, len: number, w: number, color: RGB) =>
+      b.boxOn(`OuterAveEnd${part}`, end + (dir * len) / 2, y, 132, len, h, w, color, 'smoothPlastic', {
+        canCollide: false,
+      });
+    layer('Curb', 0.05, 0.06, 10, 11, KPAL.pathMid);
+    layer('Surface', 0.11, 0.06, 9.3, 9.6, KPAL.pathBase);
+    layer('Center', 0.17, 0.03, 8.4, 6.2, KPAL.pathLight);
+    addRoadSign(b, end + dir * 6.6, 125.4, -dir * 0.5);
   }
 
   // 6 crisp flush T-junction spurs connecting straight from OuterAve directly into each Terreno plot foundation entrance
