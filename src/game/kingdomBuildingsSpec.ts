@@ -232,7 +232,7 @@ export function addStakedPlot(
  *   T2 (5–9):  Limestone foundation & corner quoins, cedar shingle roof, porch columns
  *   T3 (10–14): Dressed limestone walls, slate-grey pitched roof, parapet trim, brass crest
  *   T4 (15–19): Dark granite buttresses, taller upper keep, mullion windows, flanking banners
- *   T5 (20–25): Imperial citadel spire, twin side watch-turrets, charcoal slate & brass accents
+ *   T5 (20–25): Imperial citadel spire, corner pilasters, gold cornice, charcoal slate & brass accents
  */
 export function addTownHall(b: PartBuilder, x: number, z: number, level: number): void {
   const tier = Math.max(1, getVisualTier(level));
@@ -519,36 +519,17 @@ export function addTownHall(b: PartBuilder, x: number, z: number, level: number)
     });
   }
 
-  // Tier 5: 4 symmetric grounded citadel corner towers (NW, NE, SW, SE — strictly outside KeepBase/Walls/Deck, zero clipping!)
+  // Tier 5: sem torres nos cantos. Pilastras rentes e uma cornija dourada dão o acabamento
   if (tier >= 5) {
-    const turretTrimY = y2 + 9.0;
-    const shaftH = turretTrimY - (baseY + 2.0);
+    const upperBase = y2 + 1.2;
     for (const sx of [-1, 1]) {
       for (const sz of [-1, 1]) {
-        const tx = x + sx * 8.6;
-        const tz = z + sz * 10.6;
-        b.boxOn(
-          'KeepTurretBase',
-          tx,
-          plazaTopY,
-          tz,
-          3.6,
-          2.0 + (baseY - plazaTopY),
-          3.6,
-          KPAL.stoneDeep
-        );
-        b.boxOn('KeepTurret', tx, baseY + 2.0, tz, 3.4, shaftH, 3.4, KPAL.stoneMid, 'smoothPlastic', {
-          shape: 'cylinder',
-        });
-        b.boxOn('KeepTurretTrim', tx, turretTrimY, tz, 3.8, 0.8, 3.8, KPAL.stoneLight, 'smoothPlastic', {
-          shape: 'cylinder',
-        });
-        b.boxOn('KeepTurretCap', tx, turretTrimY + 0.8, tz, 4.0, 1.4, 4.0, KPAL.citadelRoofMid, 'smoothPlastic', {
-          shape: 'cylinder',
-        });
-        b.boxOn('KeepTurretSpire', tx, turretTrimY + 2.2, tz, 1.6, 1.8, 1.6, KPAL.gold);
+        b.boxOn('KeepPilaster', x + sx * 5.5, upperBase, z - 0.6 + sz * 4.9, 0.9, towerH - 0.5, 0.9, KPAL.stoneMid);
       }
     }
+    b.boxOn('KeepCornice', x, upperBase + towerH - 0.5, z - 0.6, 12.2, 0.5, 11.0, KPAL.gold, 'smoothPlastic', {
+      canCollide: false,
+    });
   }
 
   // Roof color & profile evolve cleanly across all 5 tiers
