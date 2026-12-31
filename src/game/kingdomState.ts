@@ -15,6 +15,7 @@ import {
   getInteriorItems,
   hasCutawayInterior,
 } from './buildingInteriors';
+import { finishGathering, sanitizeGathering, type GatherMarch } from './gathering';
 
 export type KingdomStage = 'starter' | 'expanded';
 
@@ -549,6 +550,10 @@ export interface KingdomState {
   /** Fractional carry for smooth per-second automatic income without rounding loss. */
   incomeCarryGold?: number;
   incomeCarryFood?: number;
+  /** Equipes de coleta fora do reino (Mapa do Mundo). */
+  marches?: GatherMarch[];
+  /** Lugares já coletados e até quando descansam (ms). */
+  restingNodes?: Record<string, number>;
   lastLog: string;
 }
 
@@ -1649,10 +1654,14 @@ export function applyOfflineAfkProgress(
   // Complete expired constructions first, then apply AFK production capped at 12h
   const finished = completeFinishedConstructions(state, nowMs);
   const income = applyAutomaticIncome(finished.state, cappedSeconds);
+  // Equipes de coleta que voltaram enquanto o jogo estava fechado
+  const gathered = finishGathering(income.state, nowMs);
 
   const summaryParts: string[] = [];
   if (income.goldEarned > 0) summaryParts.push(`+${income.goldEarned} Ouro`);
   if (income.foodEarned > 0) summaryParts.push(`+${income.foodEarned} Comida`);
+  if (gathered.gold > 0) summaryParts.push(`+${gathered.gold} Ouro da coleta`);
+  if (gathered.food > 0) summaryParts.push(`+${gathered.food} Comida da coleta`);
   if (finished.completed.length > 0) {
     summaryParts.push(
       finished.completed.length === 1
@@ -1664,10 +1673,10 @@ export function applyOfflineAfkProgress(
   const nextState: KingdomState =
     summaryParts.length > 0
       ? {
-          ...income.state,
+          ...gathered.state,
           lastLog: `AFK ${formatDurationCompact(cappedSeconds)}: ${summaryParts.join(' · ')}.`,
         }
-      : income.state;
+      : gathered.state;
 
   return {
     state: nextState,
@@ -1832,6 +1841,7 @@ export function deserializeKingdomSave(raw: unknown): SerializedKingdomSave | nu
       },
       plots,
       alliance,
+      ...sanitizeGathering(s.marches, s.restingNodes),
       maxBuilders:
         typeof s.maxBuilders === 'number' && Number.isFinite(s.maxBuilders)
           ? Math.max(1, Math.floor(s.maxBuilders))

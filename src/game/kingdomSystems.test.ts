@@ -29,6 +29,8 @@ import {
   startPlotUpgrade,
   type KingdomState,
 } from './kingdomState';
+import { buildGatherServerLuau } from './gatherLuau';
+import { buildWorldClientLuau } from './worldLuau';
 import { clearDebugLogs, debugError, debugInfo, debugWarn, getDebugLogs } from './debugLog';
 import { buildKingshotRbxlx } from './rbxlxBuilder';
 import {
@@ -789,6 +791,8 @@ test('All generated Luau scripts stay strictly below the 200 local register limi
     { name: 'KingshotServer', src: buildKingshotServerLuau() },
     { name: 'KingshotLoadingScreen', src: buildKingshotLoadingScreenLuau() },
     { name: 'KingshotClient', src: buildKingshotClientLuau() },
+    { name: 'KingshotMundo', src: buildWorldClientLuau() },
+    { name: 'KingshotColeta', src: buildGatherServerLuau() },
   ];
 
   for (const { name, src } of scripts) {

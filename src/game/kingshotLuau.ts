@@ -507,6 +507,8 @@ local function sendPlayerState(player)
 	local pState = playerStates[player.UserId]
 	if not pState then return end
 	SyncStateRE:FireClient(player, pState.plots, pState.troops, pState.wallTier, getPlayerMaxBuilders(pState))
+	-- O Script da coleta lê o nível do Castelo por aqui
+	player:SetAttribute("CasteloNivel", (pState.plots.centro and pState.plots.centro.level) or 1)
 end
 
 local function markPlayerDirty(player)
@@ -761,6 +763,10 @@ local function setupPlayer(player)
 			elseif saved and player.Parent then
 				applyLoadedSaveAndAfk(player, playerStates[player.UserId], stats, saved)
 			end
+			-- Ouro e comida já são os salvos: a coleta pode entregar a carga
+			if ok and player.Parent then player:SetAttribute("DadosCarregados", true) end
+		else
+			player:SetAttribute("DadosCarregados", true)
 		end
 		if player.Parent then
 			logInfo("Estado sincronizado para " .. tostring(player.Name) .. " (UserId=" .. tostring(player.UserId) .. ").")

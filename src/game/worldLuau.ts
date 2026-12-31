@@ -23,6 +23,7 @@ import {
   type PropInstance,
   type WorldPart,
 } from './worldMapSpec';
+import { GATHER_RULES, maxGatherTeams } from './gathering';
 
 /** O mundo fica longe da vila, no eixo X, para um nunca aparecer no outro. */
 export const WORLD_ROBLOX_ORIGIN_X = 6000;
@@ -90,7 +91,7 @@ export function buildWorldDataLuau(): string {
 
   const places = map.places.map((p) => {
     const info = PLACE_INFO[p.kind];
-    return `\t\t{kind=${lua(p.kind)},name=${lua(info.name)},about=${lua(info.description)},level=${p.level},x=${num(p.x, 1)},z=${num(p.z, 1)},yaw=${num(p.yaw, 3)},scale=${PLACE_SCALE[p.kind]},label=${PLACE_LABEL_HEIGHT[p.kind]},chunk=${lua(chunkKey(p.x, p.z))}},`;
+    return `\t\t{id=${lua(p.id)},kind=${lua(p.kind)},name=${lua(info.name)},about=${lua(info.description)},level=${p.level},x=${num(p.x, 1)},z=${num(p.z, 1)},yaw=${num(p.yaw, 3)},scale=${PLACE_SCALE[p.kind]},label=${PLACE_LABEL_HEIGHT[p.kind]},chunk=${lua(chunkKey(p.x, p.z))}},`;
   });
 
   const ground = map.ground.map((p) => `\t\t${row(p)},`).join('\n');
@@ -108,6 +109,16 @@ return {
 	cityLabel = {${CITY_LABEL_HEIGHT.join(',')}},
 	mistStart = ${WORLD_MIST_START},
 	mistFull = ${WORLD_MIST_FULL},
+	coleta = {
+		porNivel = {roca=${GATHER_RULES.perLevel.roca},garimpo=${GATHER_RULES.perLevel.garimpo}},
+		base = ${GATHER_RULES.workBaseSeconds},
+		porNivelSegundos = ${GATHER_RULES.workPerLevelSeconds},
+		viagemBase = ${GATHER_RULES.travelBaseSeconds},
+		velocidade = ${GATHER_RULES.travelStudsPerSecond},
+		descanso = ${GATHER_RULES.restSeconds},
+		-- Equipes por nível do Castelo (posição = nível)
+		equipes = {${Array.from({ length: 25 }, (_, i) => maxGatherTeams(i + 1)).join(',')}},
+	},
 	regions = {${Object.entries(REGION_NAMES)
     .map(([id, name]) => `${id}=${lua(name)}`)
     .join(',')}},
@@ -138,6 +149,7 @@ local UserInputService = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 local Lighting = game:GetService("Lighting")
+local HttpService = game:GetService("HttpService")
 
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
@@ -592,6 +604,21 @@ closeBtn.Text = "X"
 closeBtn.Parent = card
 corner(closeBtn, 6)
 
+local gatherBtn = Instance.new("TextButton")
+gatherBtn.Position = UDim2.fromOffset(12, 118)
+gatherBtn.Size = UDim2.new(1, -24, 0, 36)
+gatherBtn.BorderSizePixel = 0
+gatherBtn.Font = Enum.Font.GothamBlack
+gatherBtn.TextSize = 13
+gatherBtn.Visible = false
+gatherBtn.Parent = card
+corner(gatherBtn, 8)
+border(gatherBtn)
+
+local selectedPlace = nil
+-- Criados mais abaixo; declarados aqui para refreshButtons enxergar
+local resources, toast
+
 local fadeGui = Instance.new("ScreenGui")
 fadeGui.Name = "KingshotMundoTransicao"
 fadeGui.ResetOnSpawn = false
@@ -636,7 +663,11 @@ local function refreshButtons()
 	exitBtn.Visible = isOpen
 	homeBtn.Visible = isOpen
 	coords.Visible = isOpen
-	if not isOpen then card.Visible = false end
+	if resources then resources.Visible = isOpen end
+	if not isOpen then
+		card.Visible = false
+		if toast then toast.Visible = false end
+	end
 end
 villageModal:GetPropertyChangedSignal("Visible"):Connect(refreshButtons)
 visitBanner:GetPropertyChangedSignal("Visible"):Connect(refreshButtons)
@@ -656,6 +687,229 @@ local function regionAt(x, z)
 	if x + wx > 250 then return DATA.regions.cerrado end
 	if z + wz > 290 then return DATA.regions.chapada end
 	return DATA.regions.campo
+end
+
+-- ---------------------------------------------------------------- Coleta
+
+local coletaRemote = nil
+task.spawn(function()
+	coletaRemote = remotes:WaitForChild("ColetaPedido", 60)
+end)
+
+local placeById = {}
+for _, place in ipairs(DATA.places) do
+	placeById[place.id] = place
+end
+
+local coleta = { marches = {}, rest = {} }
+local function readColeta()
+	local raw = player:GetAttribute("Coleta")
+	if not raw then return end
+	local ok, value = pcall(HttpService.JSONDecode, HttpService, raw)
+	if ok and typeof(value) == "table" then
+		coleta = { marches = value.marches or {}, rest = value.rest or {} }
+	end
+end
+player:GetAttributeChangedSignal("Coleta"):Connect(readColeta)
+readColeta()
+
+local function teamLimit()
+	local list = DATA.coleta.equipes
+	return list[math.clamp(cityLevel, 1, #list)]
+end
+
+local function clockText(seconds)
+	local total = math.max(0, math.ceil(seconds))
+	return string.format("%d:%02d", math.floor(total / 60), total % 60)
+end
+
+local function phaseText(march, time)
+	if time < march.arriveAt then return "Indo" end
+	if time < march.leaveAt then return "Coletando" end
+	return "Voltando"
+end
+
+local function marchAt(placeId)
+	for _, march in ipairs(coleta.marches) do
+		if march.placeId == placeId then return march end
+	end
+	return nil
+end
+
+local function refreshCard()
+	local place = selectedPlace
+	if not card.Visible or not place or not DATA.coleta.porNivel[place.kind] then
+		gatherBtn.Visible = false
+		card.Size = UDim2.fromOffset(234, 118)
+		return
+	end
+	card.Size = UDim2.fromOffset(234, 166)
+	gatherBtn.Visible = true
+	local time = Workspace:GetServerTimeNow()
+	local march = marchAt(place.id)
+	local rest = (coleta.rest[place.id] or 0) - time
+	local blocked = nil
+	if march then
+		blocked = phaseText(march, time) .. ": volta em " .. clockText(march.returnAt - time)
+	elseif rest > 0 then
+		blocked = "Se recuperando: " .. clockText(rest)
+	elseif #coleta.marches >= teamLimit() then
+		blocked = "Todas as equipes estão fora"
+	end
+	gatherBtn.Text = blocked or "Enviar equipe"
+	gatherBtn.Active = blocked == nil
+	gatherBtn.AutoButtonColor = blocked == nil
+	gatherBtn.BackgroundColor3 = blocked and Color3.fromRGB(216, 210, 194) or Color3.fromRGB(143, 191, 79)
+	gatherBtn.TextColor3 = blocked and Color3.fromRGB(107, 99, 84) or Color3.fromRGB(34, 48, 26)
+end
+
+gatherBtn.MouseButton1Click:Connect(function()
+	if coletaRemote and selectedPlace and gatherBtn.Active then
+		coletaRemote:FireServer(selectedPlace.id)
+	end
+end)
+
+-- Carroças da coleta, o caminho tracejado e o relógio de cada uma
+local teams = {}
+local teamsRoot = nil
+
+local function createTeam(place)
+	if not teamsRoot then
+		teamsRoot = Instance.new("Model")
+		teamsRoot.Name = "Equipes"
+		teamsRoot.Parent = worldFolder
+		makeOutline(teamsRoot)
+	end
+	local dir = Vector3.new(place.x, 0, place.z).Unit
+	local team = { from = dir * 13, to = Vector3.new(place.x, 0, place.z) - dir * 9, dir = dir }
+	team.folder = Instance.new("Folder")
+	team.folder.Parent = teamsRoot
+	team.model = spawnModel("equipe", 0, 0, 0, 1.5, team.folder)
+	local length = (team.to - team.from).Magnitude
+	for along = 3, length, 7 do
+		local dash = Instance.new("Part")
+		dash.Anchored = true
+		dash.CanCollide = false
+		dash.CanTouch = false
+		dash.CanQuery = false
+		dash.CastShadow = false
+		dash.Material = Enum.Material.SmoothPlastic
+		dash.Color = Color3.fromRGB(255, 242, 196)
+		dash.Size = Vector3.new(0.5, 0.1, 3.5)
+		local at = ORIGIN + team.from + dir * along + Vector3.new(0, 0.5, 0)
+		dash.CFrame = CFrame.lookAt(at, at + dir)
+		dash.Parent = team.folder
+	end
+	local anchor = Instance.new("Part")
+	anchor.Anchored = true
+	anchor.CanCollide = false
+	anchor.CanQuery = false
+	anchor.Transparency = 1
+	anchor.Size = Vector3.new(0.2, 0.2, 0.2)
+	anchor.Parent = team.folder
+	local board = Instance.new("BillboardGui")
+	board.Size = UDim2.fromOffset(104, 18)
+	board.AlwaysOnTop = true
+	board.MaxDistance = 900
+	board.LightInfluence = 0
+	board.Parent = anchor
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundColor3 = Color3.fromRGB(47, 99, 184)
+	label.BorderSizePixel = 0
+	label.TextColor3 = Color3.fromRGB(255, 255, 255)
+	label.Font = Enum.Font.GothamBlack
+	label.TextSize = 11
+	label.Parent = board
+	Instance.new("UICorner", label).CornerRadius = UDim.new(0, 6)
+	team.anchor, team.label = anchor, label
+	return team
+end
+
+local function stepTeams()
+	if not worldFolder then return end
+	local time = Workspace:GetServerTimeNow()
+	local active = {}
+	for _, march in ipairs(coleta.marches) do
+		local place = placeById[march.placeId]
+		if place then
+			local key = march.placeId .. ":" .. tostring(march.startedAt)
+			active[key] = true
+			local team = teams[key]
+			if not team then
+				team = createTeam(place)
+				teams[key] = team
+			end
+			local phase = phaseText(march, time)
+			local progress = 1
+			if phase == "Indo" then
+				progress = math.clamp((time - march.startedAt) / math.max(0.1, march.arriveAt - march.startedAt), 0, 1)
+			elseif phase == "Voltando" then
+				progress = 1 - math.clamp((time - march.leaveAt) / math.max(0.1, march.returnAt - march.leaveAt), 0, 1)
+			end
+			local position = team.from:Lerp(team.to, progress)
+			local yaw = math.atan2(team.dir.X, team.dir.Z)
+			if phase == "Voltando" then yaw += math.pi end
+			team.model:PivotTo(CFrame.new(ORIGIN + position) * CFrame.Angles(0, yaw, 0))
+			team.anchor.Position = ORIGIN + position + Vector3.new(0, 11, 0)
+			team.label.Text = phase .. " " .. clockText(march.returnAt - time)
+		end
+	end
+	for key, team in pairs(teams) do
+		if not active[key] then
+			team.folder:Destroy()
+			teams[key] = nil
+		end
+	end
+end
+
+-- O painel da vila fica escondido no Mundo: recursos, equipes e avisos aparecem aqui
+resources = Instance.new("TextLabel")
+resources.Position = UDim2.fromOffset(12, 12)
+resources.Size = UDim2.fromOffset(280, 28)
+resources.BackgroundColor3 = Color3.fromRGB(59, 49, 36)
+resources.BackgroundTransparency = 0.08
+resources.BorderSizePixel = 0
+resources.TextColor3 = Color3.fromRGB(251, 248, 239)
+resources.Font = Enum.Font.GothamBold
+resources.TextSize = 12
+resources.Visible = false
+resources.Parent = gui
+corner(resources, 14)
+
+toast = Instance.new("TextLabel")
+toast.AnchorPoint = Vector2.new(0.5, 0)
+toast.Position = UDim2.new(0.5, 0, 0, 48)
+toast.Size = UDim2.fromOffset(300, 30)
+toast.BackgroundColor3 = Color3.fromRGB(242, 237, 224)
+toast.BorderSizePixel = 0
+toast.TextColor3 = Color3.fromRGB(58, 49, 36)
+toast.Font = Enum.Font.GothamBold
+toast.TextSize = 12
+toast.TextWrapped = true
+toast.Visible = false
+toast.Parent = gui
+corner(toast, 10)
+border(toast)
+
+local toastId = 0
+remotes:WaitForChild("ActionNotice").OnClientEvent:Connect(function(_, message)
+	if not isOpen then return end
+	toastId += 1
+	local id = toastId
+	toast.Text = tostring(message)
+	toast.Visible = true
+	task.delay(3, function()
+		if id == toastId then toast.Visible = false end
+	end)
+end)
+
+local function refreshResources()
+	local stats = player:FindFirstChild("leaderstats")
+	local gold = stats and stats:FindFirstChild("Ouro")
+	local food = stats and stats:FindFirstChild("Comida")
+	resources.Text = string.format("Ouro %d · Comida %d · Equipes %d/%d",
+		gold and gold.Value or 0, food and food.Value or 0, #coleta.marches, teamLimit())
 end
 
 local lastSlow = 0
@@ -686,9 +940,12 @@ local function step(dt)
 	-- O Castelo subiu de faixa: refaz o bloco do seu reino
 	if loaded["0_0"] and builtTier ~= cityTier() then unloadChunk("0_0") end
 	streamChunks(2)
+	stepTeams()
 
 	if os.clock() - lastSlow > 0.4 then
 		lastSlow = os.clock()
+		refreshCard()
+		refreshResources()
 		coords.Text = string.format("X:%d Y:%d · %s",
 			math.round((target.X + DATA.half) / DATA.tile),
 			math.round((target.Z + DATA.half) / DATA.tile),
@@ -764,8 +1021,21 @@ local function selectAt(screenPos)
 		isCity and cityLevel or best.level,
 		math.round((best.x + DATA.half) / DATA.tile),
 		math.round((best.z + DATA.half) / DATA.tile))
-	cardAbout.Text = isCity and best.about or (best.about .. " Coleta e ataque chegam na próxima etapa.")
+	local per = DATA.coleta.porNivel[best.kind]
+	if isCity then
+		cardAbout.Text = best.about
+	elseif per then
+		local rules = DATA.coleta
+		local travel = math.floor(rules.viagemBase + math.sqrt(best.x * best.x + best.z * best.z) / rules.velocidade + 0.5)
+		local total = travel * 2 + rules.base + best.level * rules.porNivelSegundos
+		cardAbout.Text = string.format("%s Carga de %d %s · %d:%02d.", best.about, per * best.level,
+			best.kind == "roca" and "Comida" or "Ouro", math.floor(total / 60), total % 60)
+	else
+		cardAbout.Text = best.about .. " Ataque chega na próxima etapa."
+	end
+	selectedPlace = best
 	card.Visible = true
+	refreshCard()
 end
 
 local pointers = {}

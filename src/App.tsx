@@ -37,6 +37,7 @@ import {
   type PreviewPlacementSpec,
 } from './components/BaseplateViewport';
 import { WorldViewport } from './components/WorldViewport';
+import { finishGathering, startGathering, type GatherSpot } from './game/gathering';
 import {
   FoodIcon,
   formatCompactGold,
@@ -222,6 +223,11 @@ export default function App() {
           setNotice({ ok: true, text: fin.messages[fin.messages.length - 1] });
         }
         const inc = applyAutomaticIncome(fin.state, dtSec);
+        const gathered = finishGathering(inc.state, t);
+        if (gathered.messages.length > 0) {
+          setNotice({ ok: true, text: gathered.messages.join(' ') });
+          return gathered.state;
+        }
         if (
           fin.completed.length === 0 &&
           inc.goldEarned === 0 &&
@@ -279,6 +285,12 @@ export default function App() {
     setPreviewPlacement(null);
     setTroopsOpen(false);
     runCloudTransition('Saindo para o Mundo...', () => setWorldOpen(true));
+  };
+
+  const handleGather = (spot: GatherSpot) => {
+    const res = startGathering(kingdom, spot, Date.now());
+    if (res.ok) setKingdom(res.state);
+    setNotice({ ok: res.ok, text: res.message });
   };
 
   const handleCloseWorld = () => {
@@ -555,6 +567,10 @@ export default function App() {
         <WorldViewport
           initialClockTime={clockTime}
           cityLevel={displayKeepLv}
+          marches={displayKingdom.marches}
+          restingNodes={displayKingdom.restingNodes}
+          nowMs={nowMs}
+          onGather={handleGather}
           onClockUpdate={setClockTime}
           onExit={handleCloseWorld}
         />

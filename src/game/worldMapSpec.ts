@@ -42,6 +42,7 @@ export type PrefabKey =
   | 'agulhas'
   | 'penedos'
   | 'morro'
+  | 'equipe'
   | 'laje'
   | 'cidade1'
   | 'cidade2'
@@ -485,6 +486,21 @@ const PREFAB_BUILDERS: Record<PrefabKey, (b: PartBuilder) => void> = {
     round(b, 'MtnMorro', 0, -0.4, 0, 30, 2.4, hex('#8cb556'));
     round(b, 'MtnMorro', 1.5, 2, -1, 21, 2.4, hex('#a3bd5c'));
     round(b, 'MtnMorro', 3, 4.4, -1.5, 12, 2.2, hex('#c2b56a'));
+  },
+  equipe(b) {
+    // Carroça de coleta com dois aldeões e a bandeira do reino (frente para +Z)
+    block(b, 'Carroca', 0, 1.1, -1.2, 3.4, 0.6, 4.2, KPAL.oakMid);
+    block(b, 'Carroca', -1.55, 1.7, -1.2, 0.3, 0.9, 4.2, hex('#8a5a34'));
+    block(b, 'Carroca', 1.55, 1.7, -1.2, 0.3, 0.9, 4.2, hex('#8a5a34'));
+    block(b, 'Carga', 0, 1.7, -1.6, 2.4, 1.3, 2.6, hex('#d9b45a'));
+    for (const x of [-1.95, 1.95]) block(b, 'Roda', x, 0, -1.6, 0.5, 1.9, 1.9, hex('#3d3428'));
+    for (const x of [-1, 1]) {
+      block(b, 'Aldeao', x, 0, 2.3, 1.1, 2, 0.9, hex('#c94f3d'));
+      ball(b, 'Aldeao', x, 2.65, 2.3, 1.15, hex('#e6b48a'));
+      round(b, 'Aldeao', x, 3.05, 2.3, 1.7, 0.3, hex('#d9b45a'));
+    }
+    block(b, 'Mastro', 0, 1.7, -3, 0.25, 4, 0.25, hex('#5a4630'));
+    block(b, 'Bandeira', 0.85, 4.4, -3, 1.7, 1.2, 0.18, hex('#2f63b8'));
   },
   laje(b) {
     block(b, 'Laje', 0, -0.05, 0, 3.6, 0.35, 2.6, hex('#cfc7b4'));

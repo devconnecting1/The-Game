@@ -15,6 +15,16 @@ import { advanceClockTime, getDayNightLighting } from '../game/dayNightCycle';
 import { debugWarn } from '../game/debugLog';
 import type { RGB, ScenePartSpec } from '../game/sceneTypes';
 import {
+  gatherPlan,
+  isGatherKind,
+  marchPhase,
+  marchProgress,
+  maxGatherTeams,
+  resourceLabel,
+  type GatherMarch,
+  type GatherSpot,
+} from '../game/gathering';
+import {
   CITY_LABEL_HEIGHT,
   cityTier,
   getRegion,
@@ -35,6 +45,10 @@ import {
 interface WorldViewportProps {
   initialClockTime: number;
   cityLevel: number;
+  marches?: GatherMarch[];
+  restingNodes?: Record<string, number>;
+  nowMs: number;
+  onGather: (spot: GatherSpot) => void;
   onClockUpdate: (clockTime: number) => void;
   onExit: () => void;
 }
@@ -46,6 +60,14 @@ const CAMERA_MIN_DIST = 110;
 const CAMERA_MAX_DIST = 300;
 /** O mapa é dividido em quadrados para a placa de vídeo só desenhar o que aparece. */
 const RENDER_CELL = 256;
+
+/** 75 → "1:15". */
+function clockText(ms: number): string {
+  const total = Math.max(0, Math.ceil(ms / 1000));
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
+}
+
+const PHASE_TEXT = { ida: 'Indo', coletando: 'Coletando', volta: 'Voltando' } as const;
 
 function srgb(rgb: RGB): THREE.Color {
   return new THREE.Color().setRGB(rgb[0], rgb[1], rgb[2], THREE.SRGBColorSpace);
@@ -106,9 +128,14 @@ function addEdgeMist(material: THREE.Material, mistColor: { value: THREE.Vector3
 export const WorldViewport: React.FC<WorldViewportProps> = ({
   initialClockTime,
   cityLevel,
+  marches = [],
+  restingNodes = {},
+  nowMs,
+  onGather,
   onClockUpdate,
   onExit,
 }) => {
+  const marchesRef = useRef(marches);
   const mountRef = useRef<HTMLDivElement | null>(null);
   const labelsRef = useRef<Record<string, HTMLButtonElement | null>>({});
   const clockRef = useRef(initialClockTime);
@@ -124,6 +151,10 @@ export const WorldViewport: React.FC<WorldViewportProps> = ({
   useEffect(() => {
     onClockUpdateRef.current = onClockUpdate;
   }, [onClockUpdate]);
+
+  useEffect(() => {
+    marchesRef.current = marches;
+  }, [marches]);
 
   useEffect(() => {
     tierRef.current = tier;
@@ -286,6 +317,59 @@ export const WorldViewport: React.FC<WorldViewportProps> = ({
     };
     buildCityRef.current(tierRef.current);
 
+    // Equipes de coleta: uma carroça e o caminho tracejado até o lugar
+    interface Team {
+      group: THREE.Group;
+      meshes: THREE.InstancedMesh[];
+      path: THREE.Line;
+      from: THREE.Vector3;
+      to: THREE.Vector3;
+    }
+    const teams = new Map<string, Team>();
+    const pathMat = new THREE.LineDashedMaterial({ color: 0xfff2c4, dashSize: 4, gapSize: 3 });
+    const removeTeam = (key: string) => {
+      const team = teams.get(key);
+      if (!team) return;
+      scene.remove(team.group, team.path);
+      team.meshes.forEach((m) => m.dispose());
+      team.path.geometry.dispose();
+      teams.delete(key);
+    };
+    const stepTeams = () => {
+      const now = Date.now();
+      const active = new Set<string>();
+      for (const march of marchesRef.current) {
+        const place = map.places.find((p) => p.id === march.placeId);
+        if (!place) continue;
+        const key = `${march.placeId}:${march.startedAt}`;
+        active.add(key);
+        let team = teams.get(key);
+        if (!team) {
+          const dir = new THREE.Vector3(place.x, 0, place.z).normalize();
+          const from = dir.clone().multiplyScalar(13);
+          const to = new THREE.Vector3(place.x, 0, place.z).addScaledVector(dir, -9);
+          const meshList = buildMeshes(
+            placePrefab({ prefab: 'equipe', x: 0, z: 0, yaw: 0, scale: 1.5 })
+          );
+          const group = new THREE.Group();
+          group.add(...meshList);
+          const geo = new THREE.BufferGeometry().setFromPoints([
+            from.clone().setY(0.6),
+            to.clone().setY(0.6),
+          ]);
+          const path = new THREE.Line(geo, pathMat);
+          path.computeLineDistances();
+          scene.add(group, path);
+          team = { group, meshes: meshList, path, from, to };
+          teams.set(key, team);
+        }
+        team.group.position.lerpVectors(team.from, team.to, marchProgress(march, now));
+        const heading = Math.atan2(team.to.x - team.from.x, team.to.z - team.from.z);
+        team.group.rotation.y = marchPhase(march, now) === 'volta' ? heading + Math.PI : heading;
+      }
+      for (const key of [...teams.keys()]) if (!active.has(key)) removeTeam(key);
+    };
+
     let lastClockReport = 0;
     const applyLighting = () => {
       const st = getDayNightLighting(clockRef.current);
@@ -445,6 +529,7 @@ export const WorldViewport: React.FC<WorldViewportProps> = ({
       const len = Math.hypot(lx, ly, lz) || 1;
       sun.position.set(sx + (lx / len) * 360, (ly / len) * 360, sz + (lz / len) * 360);
       sun.target.position.set(sx, 0, sz);
+      stepTeams();
       camera.updateMatrixWorld();
       updateLabels();
       renderer.render(scene, camera);
@@ -464,6 +549,8 @@ export const WorldViewport: React.FC<WorldViewportProps> = ({
       centerCityRef.current = null;
       buildCityRef.current = null;
       controls.dispose();
+      for (const key of [...teams.keys()]) removeTeam(key);
+      pathMat.dispose();
       [...meshes, ...cityMeshes].forEach((m) => m.dispose());
       Object.values(shapes).forEach((g) => g.dispose());
       [toonMat, windowMat, fireMat, inkMat, ramp].forEach((d) => d.dispose());
@@ -472,6 +559,36 @@ export const WorldViewport: React.FC<WorldViewportProps> = ({
       renderer.domElement.remove();
     };
   }, [map]);
+
+  const teamTotal = maxGatherTeams(cityLevel);
+  const renderGather = (place: WorldPlace, kind: 'roca' | 'garimpo') => {
+    const plan = gatherPlan(kind, place.level, place.x, place.z);
+    const march = marches.find((m) => m.placeId === place.id);
+    const rest = (restingNodes[place.id] ?? 0) - nowMs;
+    const blocked = march
+      ? `${PHASE_TEXT[marchPhase(march, nowMs)]}: volta em ${clockText(march.returnAt - nowMs)}`
+      : rest > 0
+        ? `Se recuperando: ${clockText(rest)}`
+        : marches.length >= teamTotal
+          ? 'Todas as equipes estão fora'
+          : null;
+    return (
+      <div className="mt-1">
+        <p className="text-[#7e5410]">
+          Carga de {plan.amount} {resourceLabel(kind)} · {clockText(plan.totalSeconds * 1000)}
+        </p>
+        <button
+          type="button"
+          data-testid="world-gather-btn"
+          disabled={blocked !== null}
+          onClick={() => onGather(place)}
+          className="mt-1.5 w-full min-h-[36px] rounded-[8px] border-[2px] border-[#3d3428] bg-[#8fbf4f] text-[#22301a] text-[12px] font-black cursor-pointer disabled:cursor-default disabled:bg-[#d8d2c2] disabled:text-[#6b6354] tabular-nums"
+        >
+          {blocked ?? 'Enviar equipe'}
+        </button>
+      </div>
+    );
+  };
 
   const info = selected ? PLACE_INFO[selected.kind] : null;
   const coords = selected ? getWorldCoords(selected.x, selected.z) : null;
@@ -496,9 +613,24 @@ export const WorldViewport: React.FC<WorldViewportProps> = ({
             style={{ display: 'none' }}
             className="absolute left-0 top-0 items-center gap-1 pointer-events-auto cursor-pointer"
           >
-            <span className="min-w-[20px] h-[20px] px-1 rounded-full bg-[#3b3124]/92 border-[1.5px] border-[#e4d9be] text-[#fbf8ef] text-[11px] font-black tabular-nums flex items-center justify-center">
+            <span
+              className={`min-w-[20px] h-[20px] px-1 rounded-full border-[1.5px] border-[#e4d9be] text-[#fbf8ef] text-[11px] font-black tabular-nums flex items-center justify-center ${
+                (restingNodes[place.id] ?? 0) > nowMs ? 'bg-[#8a8578]/90' : 'bg-[#3b3124]/92'
+              }`}
+            >
               {place.kind === 'cidade' ? cityLevel : place.level}
             </span>
+            {marches.map(
+              (march) =>
+                march.placeId === place.id && (
+                  <span
+                    key={march.startedAt}
+                    className="px-1.5 py-0.5 rounded-md bg-[#2f63b8]/95 text-white text-[10px] font-black tabular-nums whitespace-nowrap"
+                  >
+                    {PHASE_TEXT[marchPhase(march, nowMs)]} {clockText(march.returnAt - nowMs)}
+                  </span>
+                )
+            )}
             {place.kind === 'cidade' && (
               <span className="px-2 py-0.5 rounded-md bg-[#2b3c50]/92 text-[#c9f0a8] text-[11px] font-black whitespace-nowrap">
                 Seu reino
@@ -529,12 +661,22 @@ export const WorldViewport: React.FC<WorldViewportProps> = ({
               Nível {selected.kind === 'cidade' ? cityLevel : selected.level} · X:{coords.x} Y:{coords.y}
             </p>
             <p>{info.description}</p>
-            {selected.kind !== 'cidade' && (
-              <p className="mt-1 text-[#7e5410]">Coleta e ataque chegam na próxima etapa.</p>
-            )}
+            {isGatherKind(selected.kind)
+              ? renderGather(selected, selected.kind)
+              : selected.kind !== 'cidade' && (
+                  <p className="mt-1 text-[#7e5410]">Ataque chega na próxima etapa.</p>
+                )}
           </div>
         </aside>
       )}
+
+      {/* Equipes de coleta, logo abaixo da barra de recursos do reino */}
+      <div
+        data-testid="world-teams"
+        className="absolute top-[58px] left-3 z-20 px-3 py-1 rounded-full bg-[#3b3124]/90 text-[#fbf8ef] text-[11px] font-black tabular-nums whitespace-nowrap pointer-events-none"
+      >
+        <span className="text-[#9fc3f0]">Equipes</span> {marches.length}/{teamTotal}
+      </div>
 
       <button
         type="button"

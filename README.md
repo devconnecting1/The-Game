@@ -30,7 +30,12 @@ nome, nível e coordenadas. **Castelo** volta para a vila e **Meu reino** centra
   fortaleza, cidadela e palácio), sem torres nos cantos.
 - **Borda:** neblina fecha o mapa e a câmera tem limite, então não dá para ver o vazio em volta.
 - **Dia e noite:** o mesmo ciclo da vila; de noite as janelas do seu reino acendem.
-- **Ainda não faz:** coletar recursos, atacar criaturas e ver outros jogadores.
+- **Coleta:** toque numa roça (Comida) ou num garimpo (Ouro) e envie uma equipe. A carroça
+  vai, trabalha e volta; a carga entra no reino, mesmo se você sair do jogo nesse meio tempo.
+  São 1 equipe (Castelo 1 a 4), 2 (5 a 14) ou 3 (15 em diante), e o lugar descansa 5 minutos
+  depois. Regras em `src/game/gathering.ts`; no Roblox, o Script `KingshotColeta` (DataStore
+  `KingshotColeta_v1`) decide os tempos e entrega a carga.
+- **Ainda não faz:** atacar criaturas e ver outros jogadores.
 
 ## Testes
 
