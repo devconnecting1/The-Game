@@ -114,7 +114,7 @@ test('Mapa do Mundo: o castelo inimigo é vermelho, não azul como o seu', () =>
     const own = WORLD_PREFABS[`cidade${tier}`];
     const enemy = WORLD_PREFABS[`bot${tier}`];
     assert.equal(enemy.length, own.length);
-    const flags = enemy.filter((p) => p.name === 'Bandeira');
+    const flags = enemy.filter((p) => p.name.startsWith('Bandeira'));
     assert.ok(flags.length > 0 && flags.every((p) => p.color[0] > p.color[2]));
   }
 });
