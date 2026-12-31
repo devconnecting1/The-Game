@@ -1,10 +1,12 @@
 import {
   createInitialKingdomState,
+  getVisualTier,
   isAllianceUnlocked,
   isTerrenoUnlocked,
   PLOT_DEFINITIONS,
   type KingdomState,
 } from './kingdomState';
+import { applyCastleTheme, type CastleTier } from './castleTheme';
 import { addFrontierWall, addKingFigure, addPlotStructure } from './kingdomBuildingsSpec';
 import { buildKingdomTerrain } from './kingdomTerrainSpec';
 import {
@@ -28,9 +30,9 @@ export type {
 
 export const KINGSHOT_LIGHTING: SceneLightingSpec = {
   clockTime: 13.4,
-  brightness: 2.35,
-  ambient: hex('#829ab0'),
-  outdoorAmbient: hex('#a9c2d1'),
+  brightness: 1.85,
+  ambient: hex('#707882'),
+  outdoorAmbient: hex('#848c94'),
   skyTop: hex('#569fd4'),
   skyHorizon: hex('#c8e4f0'),
   atmosphereDensity: 0.17,
@@ -246,6 +248,10 @@ export function buildKingdomSceneSpec(state: KingdomState): SceneSpec {
 
   // 4. Frontier line evolving directly alongside the Castle across all 5 visual tiers (Lv 1–25)
   addFrontierWall(b, state.wallBuilt, state.wallLevel || state.plots.centro?.level || 1);
+
+  // Telhados e bandeiras seguem o nível do Castelo (palha, telha, azul, verde, dourado)
+  const themeTier = Math.min(5, Math.max(1, getVisualTier(state.plots.centro?.level || 1)));
+  applyCastleTheme(b.parts, themeTier as CastleTier);
 
   // 5. Miniature King with golden crown & blue cape beside the north promenade
   addKingFigure(b, -8, -44.6);

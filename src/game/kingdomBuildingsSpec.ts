@@ -1,4 +1,6 @@
 import { KPAL, PartBuilder, type RGB } from './sceneTypes';
+import { addValleyMountains } from './kingdomMountains';
+import { isMountainRock, SolidGrid, toSolid } from './overlap';
 import { getBuildingScaffoldBox } from './constructionTimers';
 import {
   getVisualTier,
@@ -238,13 +240,11 @@ export function addTownHall(b: PartBuilder, x: number, z: number, level: number)
   const tier = Math.max(1, getVisualTier(level));
   const baseY = 0.26;
   const wallCol =
-    tier >= 5
-      ? KPAL.stoneMid
-      : tier >= 3
-        ? KPAL.stoneLight
-        : tier === 2
-          ? KPAL.plasterShade
-          : KPAL.oakMid;
+    tier >= 3
+      ? KPAL.stoneLight
+      : tier === 2
+        ? KPAL.plasterShade
+        : KPAL.plaster;
   const trimCol = tier >= 4 ? KPAL.stoneDeep : tier >= 2 ? KPAL.stoneDark : KPAL.oakDark;
   const wt = 0.85;
 
@@ -492,9 +492,7 @@ export function addTownHall(b: PartBuilder, x: number, z: number, level: number)
       ? KPAL.stoneLight
       : tier >= 3
         ? KPAL.plaster
-        : tier === 2
-          ? KPAL.plasterShade
-          : KPAL.oakLight;
+        : KPAL.plasterShade;
   b.boxOn('KeepUpper', x, y2 + 1.2, z - 0.6, 11.4, towerH, 10.2, upperCol);
   // Two symmetric architectural framed glass windows (NO neon!) on KeepUpper south face (z + 4.5)
   const winGlassCol: RGB = [0.62, 0.75, 0.86];
@@ -1297,7 +1295,7 @@ export function addGreatHall(b: PartBuilder, x: number, z: number, level: number
     canCollide: false,
   });
 
-  const wallCol = tier >= 4 ? KPAL.stoneMid : KPAL.oakMid;
+  const wallCol = tier >= 4 ? KPAL.stoneLight : KPAL.plaster;
   b.boxOn('HallWallN', x, fy, z - 5.9, 19.6, 6.4, 0.8, wallCol);
   // E/W walls sit strictly between N and S walls (-5.50 .. +5.50 = 11.00)
   b.boxOn('HallWallW', x - 9.4, fy, z, 0.8, 6.4, 11.0, wallCol);
@@ -1369,7 +1367,7 @@ export function addSawmill(b: PartBuilder, x: number, z: number, level: number):
   const tier = Math.max(1, getVisualTier(level));
   const baseY = 0.2;
   b.boxOn('SawPad', x, baseY, z, 14.8, 1.0, 11.4, tier >= 3 ? KPAL.stoneDark : KPAL.stoneMid);
-  b.boxOn('SawBody', x, baseY + 1.0, z, 13.6, 6.0, 10.2, tier >= 4 ? KPAL.oakMid : KPAL.oakLight);
+  b.boxOn('SawBody', x, baseY + 1.0, z, 13.6, 6.0, 10.2, KPAL.plasterShade);
   const rA = tier >= 4 ? KPAL.citadelRoofLight : tier >= 2 ? KPAL.shingleLight : KPAL.thatchBright;
   const rB = tier >= 4 ? KPAL.citadelRoofDark : tier >= 2 ? KPAL.shingleDark : KPAL.thatchDark;
   addPitchedRoof(
@@ -1472,8 +1470,8 @@ export function addSmelter(b: PartBuilder, x: number, z: number, level: number):
   const baseY = 0.2;
   const fy = baseY + 1.1;
   b.boxOn('SmeltPad', x, baseY, z, 18.2, 1.1, 14.8, KPAL.stoneDark);
-  b.boxOn('SmeltWallW', x - 7.0, fy, z, 0.8, 5.8, 10.2, KPAL.stoneMid);
-  b.boxOn('SmeltWallN', x - 2.4, fy, z - 4.7, 8.4, 5.8, 0.8, KPAL.stoneMid);
+  b.boxOn('SmeltWallW', x - 7.0, fy, z, 0.8, 5.8, 10.2, KPAL.stoneLight);
+  b.boxOn('SmeltWallN', x - 2.4, fy, z - 4.7, 8.4, 5.8, 0.8, KPAL.stoneLight);
   b.boxOn('SmeltPostE', x + 0.6, fy, z + 4.4, 0.9, 5.8, 0.9, KPAL.iron);
 
   b.boxOn('SmeltAnvilBase', x - 3.2, fy, z + 0.6, 1.8, 1.5, 1.8, KPAL.oakDark);
@@ -1603,7 +1601,7 @@ export function addBarracks(b: PartBuilder, x: number, z: number, level: number)
   b.boxOn('BarPad', x, baseY, z, 15.6, 0.9, 13.0, tier >= 3 ? KPAL.stoneDark : KPAL.stoneMid);
   b.boxOn('BarFloor', x, fy, z, 11.2, 0.18, 8.2, KPAL.oakLight);
 
-  const wallCol = tier >= 4 ? KPAL.stoneMid : KPAL.oakMid;
+  const wallCol = tier >= 4 ? KPAL.stoneLight : KPAL.plaster;
   b.boxOn('BarWallN', x, fy, z - 4.45, 12.6, 6.0, 0.7, wallCol);
   // E/W walls sit strictly between N and S walls (-4.10 .. +4.10 = 8.20)
   b.boxOn('BarWallW', x - 5.95, fy, z, 0.7, 6.0, 8.2, wallCol);
@@ -1895,6 +1893,27 @@ export function addTowerByType(
   else addArrowTower(b, x, z, level);
 }
 
+let valleyRocks: SolidGrid | undefined;
+
+/** Anda da ponta de fora para dentro até o pilar (ou o mourão) não entrar mais na rocha. */
+function stopAtRock(from: [number, number], toward: [number, number], size: number, yaw: number): [number, number] {
+  if (!valleyRocks) {
+    const mountains = new PartBuilder();
+    addValleyMountains(mountains);
+    valleyRocks = new SolidGrid();
+    for (const part of mountains.parts) if (isMountainRock(part.name)) valleyRocks.add(toSolid(part));
+  }
+  const len = Math.hypot(toward[0] - from[0], toward[1] - from[1]);
+  const [ux, uz] = [(toward[0] - from[0]) / len, (toward[1] - from[1]) / len];
+  for (let d = 0; d < len; d += 0.25) {
+    const [x, z] = [from[0] + ux * d, from[1] + uz * d];
+    const probe = new PartBuilder();
+    probe.boxOn('Probe', x, 0.1, z, size, 14, size, [0, 0, 0], 'smoothPlastic', { rotation: [0, yaw, 0] });
+    if (!valleyRocks.hit(toSolid(probe.parts[0]))) return [Math.round(x * 100) / 100, Math.round(z * 100) / 100];
+  }
+  return from;
+}
+
 /**
  * Frontier Defense Line ("Muralha") — evolves directly alongside the Castle across 5 visual tiers:
  *   T1 (Castle Lv 1–4):  Continuous wooden frontier fence anchored into both flanking mountains
@@ -1926,14 +1945,21 @@ export function addFrontierWall(b: PartBuilder, wallBuilt: boolean, wallLevel = 
     [88, 22, 109.2, 6.8, 2], // East extension straight into East mountain cliff
   ];
 
+  // As duas pontas param encostadas na rocha: nada de muralha entrando na montanha
+  const pillar = tier <= 1 ? 0.8 : tier === 2 ? 5.4 : 8.6;
+  const west = stopAtRock([-100, -10], [-82, 34], pillar, 0.35);
+  const east = stopAtRock([109.2, 6.8], [88, 22], pillar, 0.62);
+  wingRuns[0] = [west[0], west[1], -82, 34, 4];
+  wingRuns[3] = [88, 22, east[0], east[1], 2];
+
   // Shared corner & mountain-anchor bastion positions
   const bastionPts: Array<[number, number, number]> = [
-    [-98, -6, 0.35],
+    [west[0], west[1], 0.35],
     [-82, 34, 0.65],
     [-54, 70, 0.72],
     [-18, 98, 0.62],
     [88, 22, 0.62],
-    [107.5, 8.0, 0.62],
+    [east[0], east[1], 0.62],
   ];
 
   const addWoodFenceRun = (
@@ -2030,7 +2056,7 @@ export function addFrontierWall(b: PartBuilder, wallBuilt: boolean, wallLevel = 
         'smoothPlastic',
         { rotation: [0, yaw, 0] }
       );
-      b.boxOn('LowWallTimber', mx, 2.34, mz, segLen + 0.8, 2.0, 1.4, KPAL.oakMid, 'smoothPlastic', {
+      b.boxOn('LowWallTimber', mx, 2.34, mz, segLen + 0.8, 2.0, 1.4, KPAL.stoneLight, 'smoothPlastic', {
         rotation: [0, yaw, 0],
       });
       b.boxOn('LowWallCap', mx, 4.34, mz, segLen + 0.8, 0.5, 1.9, KPAL.oakDark, 'smoothPlastic', {
@@ -2059,8 +2085,8 @@ export function addFrontierWall(b: PartBuilder, wallBuilt: boolean, wallLevel = 
 
   // Tiers 3, 4 & 5: full fortified castle wall progressing into imperial granite ramparts
   const wallH = tier === 3 ? 5.8 : tier === 4 ? 7.2 : 8.6;
-  const wallCol = tier >= 5 ? KPAL.stoneDeep : tier === 4 ? KPAL.stoneDark : KPAL.stoneMid;
-  const trimCol = tier >= 5 ? KPAL.stoneMid : KPAL.stoneLight;
+  const wallCol = tier >= 5 ? KPAL.stoneMid : KPAL.stoneLight;
+  const trimCol = tier >= 5 ? KPAL.stoneDark : KPAL.stoneMid;
   const capCol =
     tier >= 5 ? KPAL.citadelRoofDark : tier === 4 ? KPAL.citadelRoofMid : KPAL.citadelRoofLight;
   const depth = tier >= 5 ? 5.4 : tier === 4 ? 4.9 : 4.4;

@@ -5,6 +5,7 @@
  * while matching the Web 3D preview down to every single brick and interior prop!
  */
 
+import { CASTLE_THEMES, THEME_ROLES, themeRole } from './castleTheme';
 import { addFrontierWall, addPlotStructure } from './kingdomBuildingsSpec';
 import { PLOT_DEFINITIONS, type ResourceBuildingKind, type TowerType } from './kingdomState';
 import { toRobloxGeometry } from './rbxlxBuilder';
@@ -36,11 +37,20 @@ function serializePartsLuau(parts: ScenePartSpec[]): string {
     const rotStr = hasRot && r ? `,{${n(r[0])},${n(r[1])},${n(r[2])}}` : '';
     // A forma é o 14º campo; sem rotação, o 13º vira 0 para manter a posição.
     const shapeStr = p.shape ? `${rotStr || ',0'},${SHAPE_CODE[p.shape]}` : rotStr;
+    const role = themeRole(p.name, p.color);
+    const roleStr = role ? `,t=${THEME_ROLES.indexOf(role) + 1}` : '';
     rows.push(
-      `{"${nameEsc}",${n(sx)},${n(sy)},${n(sz)},${n(x)},${n(y)},${n(z)},${n(cr)},${n(cg)},${n(cb)},${neon},${col}${shapeStr}}`
+      `{"${nameEsc}",${n(sx)},${n(sy)},${n(sz)},${n(x)},${n(y)},${n(z)},${n(cr)},${n(cg)},${n(cb)},${neon},${col}${shapeStr}${roleStr}}`
     );
   }
   return `{${rows.join(',')}}`;
+}
+
+function themesLuau(): string {
+  const tiers = Object.values(CASTLE_THEMES).map(
+    (theme) => `{${THEME_ROLES.map((r) => `{${theme[r].map(n).join(',')}}`).join(',')}}`
+  );
+  return `{${tiers.join(',')}}`;
 }
 
 export function buildKingshotPrefabsLuau(): string {
@@ -102,6 +112,9 @@ export function buildKingshotPrefabsLuau(): string {
 -- Tuple format: {name, sx, sy, sz, x, y, z, r, g, b, isNeon, canCollide, rotXYZ|0, shape}
 -- shape: 1 = WedgePart, 2 = cilindro, 3 = esfera (ausente = bloco)
 return {
+  -- Telhados e bandeiras por nível do Castelo: a linha com t=N usa _themes[_tier][N]
+  _tier = 1,
+  _themes = ${themesLuau()},
 ${entries.join(',\n')}
 }
 `;

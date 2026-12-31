@@ -28,6 +28,8 @@ export interface ScenePartSpec {
   transparency?: number;
   plotId?: string; // Optional interactive plot tag for 3D raycast selection in Web preview
   shape?: PartShape; // Ausente = bloco
+  /** Objeto a que a peça pertence (só para o teste de sobreposição). */
+  group?: number;
 }
 
 export interface SceneLightingSpec {
@@ -103,6 +105,12 @@ export function noise2(x: number, z: number, scale: number, seed = 0): number {
 export const KPAL = {
   // Lush stylized sunlit meadow
   grassBase: hex('#72bd4e'),
+  // Chão em 4 verdes: claro nas áreas abertas, médio dentro da vila,
+  // escuro perto de árvores e montanhas, oliva em volta das roças
+  grassOpen: hex('#79b54b'),
+  grassVillage: hex('#649f42'),
+  grassForest: hex('#4e873a'),
+  grassFarm: hex('#8f9942'),
   grassMid: hex('#7fc956'),
   grassLight: hex('#93d663'),
   grassBright: hex('#a6e072'),
@@ -188,12 +196,12 @@ export const KPAL = {
   oakLight: hex('#b07a46'),
   oakMid: hex('#8a5a30'),
   oakDark: hex('#5e3a1f'),
-  plaster: hex('#f7e9c8'),
-  plasterShade: hex('#e6d2a8'),
-  stoneLight: hex('#c7bfb0'),
-  stoneMid: hex('#a8a090'),
-  stoneDark: hex('#80796c'),
-  stoneDeep: hex('#57524a'),
+  plaster: hex('#f2efe7'),
+  plasterShade: hex('#e2ded3'),
+  stoneLight: hex('#d7d3ca'),
+  stoneMid: hex('#bcb7ad'),
+  stoneDark: hex('#948f86'),
+  stoneDeep: hex('#68645d'),
 
   // Restrained heraldic accents, brushed iron/steel, antique brass & warm hearth glow
   royalBlue: hex('#3d546e'),
@@ -232,6 +240,19 @@ export class PartBuilder {
   readonly parts: ScenePartSpec[] = [];
   private seq = 0;
   private activePlotId: string | undefined;
+  private activeGroup: number | undefined;
+  private groups = 0;
+
+  /** Peças de um mesmo objeto (uma árvore, um bloco de pedras) saem ou ficam juntas. */
+  group(fn: () => void): void {
+    const prev = this.activeGroup;
+    this.activeGroup = prev ?? (this.groups += 1);
+    try {
+      fn();
+    } finally {
+      this.activeGroup = prev;
+    }
+  }
 
   withPlot(plotId: string | undefined, fn: () => void): void {
     const prev = this.activePlotId;
@@ -269,6 +290,7 @@ export class PartBuilder {
       transparency: opts?.transparency ?? 0,
       plotId: opts?.plotId ?? this.activePlotId,
       ...(opts?.shape ? { shape: opts.shape } : {}),
+      ...(this.activeGroup === undefined ? {} : { group: this.activeGroup }),
     });
   }
 

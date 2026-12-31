@@ -2,10 +2,11 @@
  * Montanhas de desenho, o planalto que fecha o vale e a neblina atrás dele.
  *
  * Cada montanha é feita de poucas rochas grandes com contorno irregular (caixas
- * mais rampas deitadas nos cantos), paredes azuladas, topo claro chanfrado e
+ * mais rampas deitadas nos cantos), paredes de pedra cinza quente, topo quase branco chanfrado e
  * contrafortes inclinados. Quanto mais longe do vale, mais a cor some na névoa.
  * Tudo usa caixas, rampas e discos, que existem igual na web e no Roblox.
  */
+import { isMountainRock, SolidGrid, toSolid } from './overlap';
 import { hash2, KPAL, type PartBuilder, type RGB } from './sceneTypes';
 
 export type Massif = [x: number, z: number, sx: number, sy: number, sz: number, yaw: number];
@@ -40,12 +41,12 @@ interface RockTones {
 }
 
 const TONES: RockTones[] = [
-  { side: [0.24, 0.33, 0.46], sideAlt: [0.33, 0.43, 0.56], top: [0.89, 0.84, 0.71], bevel: [0.77, 0.74, 0.64] },
-  { side: [0.29, 0.36, 0.47], sideAlt: [0.39, 0.47, 0.58], top: [0.84, 0.81, 0.72], bevel: [0.71, 0.7, 0.65] },
-  { side: [0.21, 0.31, 0.43], sideAlt: [0.29, 0.4, 0.51], top: [0.92, 0.86, 0.72], bevel: [0.8, 0.75, 0.63] },
+  { side: [0.55, 0.52, 0.48], sideAlt: [0.64, 0.61, 0.56], top: [0.87, 0.85, 0.81], bevel: [0.75, 0.73, 0.68] },
+  { side: [0.58, 0.56, 0.53], sideAlt: [0.67, 0.65, 0.61], top: [0.84, 0.83, 0.8], bevel: [0.73, 0.72, 0.68] },
+  { side: [0.51, 0.48, 0.44], sideAlt: [0.6, 0.57, 0.52], top: [0.89, 0.87, 0.82], bevel: [0.77, 0.74, 0.69] },
 ];
 
-const MIST_COLOR: RGB = [0.68, 0.78, 0.87];
+const MIST_COLOR: RGB = [0.79, 0.82, 0.84];
 
 /** 0 na beira do vale, perto de 1 lá no horizonte: quanto a névoa apaga a cor. */
 function haze(x: number, z: number): number {
@@ -298,32 +299,34 @@ function addRockPine(
   scale: number,
   yaw: number
 ): void {
-  b.boxOn(name, x, baseY, z, 1.2 * scale, 3 * scale, 1.2 * scale, KPAL.trunkDark, 'smoothPlastic', {
-    canCollide: false,
-  });
-  // [altura do pé, largura, altura, cor]
-  const tiers: Array<[number, number, number, RGB]> = [
-    [2.4, 7.4, 4.6, KPAL.pineDark],
-    [5.0, 5.8, 4.2, KPAL.pineMid],
-    [7.6, 4.0, 3.8, KPAL.pineLight],
-  ];
-  tiers.forEach(([y, width, height, color], t) => {
-    const depth = width * 0.34 * scale;
-    for (let i = 0; i < 4; i++) {
-      const a = yaw + t * 0.78 + (i * Math.PI) / 2;
-      b.boxOn(
-        name,
-        x - Math.sin(a) * (depth / 2),
-        baseY + y * scale,
-        z - Math.cos(a) * (depth / 2),
-        width * 0.62 * scale,
-        height * scale,
-        depth,
-        color,
-        'smoothPlastic',
-        { rotation: [0, a, 0], shape: 'wedge', canCollide: false }
-      );
-    }
+  b.group(() => {
+    b.boxOn(`${name}Trunk`, x, baseY, z, 1.2 * scale, 3 * scale, 1.2 * scale, KPAL.trunkDark, 'smoothPlastic', {
+      canCollide: false,
+    });
+    // [altura do pé, largura, altura, cor]
+    const tiers: Array<[number, number, number, RGB]> = [
+      [2.4, 7.4, 4.6, KPAL.pineDark],
+      [5.0, 5.8, 4.2, KPAL.pineMid],
+      [7.6, 4.0, 3.8, KPAL.pineLight],
+    ];
+    tiers.forEach(([y, width, height, color], t) => {
+      const depth = width * 0.34 * scale;
+      for (let i = 0; i < 4; i++) {
+        const a = yaw + t * 0.78 + (i * Math.PI) / 2;
+        b.boxOn(
+          name,
+          x - Math.sin(a) * (depth / 2),
+          baseY + y * scale,
+          z - Math.cos(a) * (depth / 2),
+          width * 0.62 * scale,
+          height * scale,
+          depth,
+          color,
+          'smoothPlastic',
+          { rotation: [0, a, 0], shape: 'wedge', canCollide: false }
+        );
+      }
+    });
   });
 }
 
@@ -359,6 +362,7 @@ export function addMassif(
 
   const foot: Footprint = { x, z, sx, sz, yaw };
 
+  const start = b.parts.length;
   LAYOUTS[kind].forEach(([u, v, w, d, h, turn], i) => {
     const [cx, cz] = at(sx * u, sz * v);
     const vary = 0.82 + hash2(seed, i, 17) * 0.36;
@@ -373,7 +377,75 @@ export function addMassif(
     }
   });
 
-  addFoot(b, prefix, foot, t, seed);
+  addFoot(b, prefix, foot, t, seed, start);
+}
+
+/** Anda para fora, rumo ao vale, até a peça solta não entrar mais na rocha da própria montanha. */
+function outOfRock(rocks: SolidGrid, spot: Point, dir: Point, size: number): Point {
+  let [x, z] = spot;
+  for (let i = 0; i < 40; i++) {
+    const y = isOnHighland(x, z) ? HIGHLAND_TOP : 0;
+    const probe = toSolid({ name: 'Probe', className: 'Part', size: [size, 12, size], position: [x, y + 6.1, z], color: [0, 0, 0], material: 'smoothPlastic', anchored: true, canCollide: false, transparency: 0 });
+    if (!rocks.hit(probe)) break;
+    x += dir[0] * 0.8;
+    z += dir[1] * 0.8;
+  }
+  return [x, z];
+}
+
+// Northern horizon peaks (widened across full panorama!)
+export const NORTH_MTNS: Massif[] = [
+  [-212, -142, 82, 40, 56, -0.22],
+  [-136, -148, 72, 42, 48, 0.0],
+  [-78, -154, 78, 52, 52, 0.22],
+  [-20, -156, 70, 46, 48, -0.22],
+  [38, -152, 82, 58, 54, 0.0],
+  [96, -154, 74, 48, 50, 0.22],
+  [146, -146, 70, 42, 48, -0.22],
+  [216, -138, 86, 42, 56, 0.0],
+];
+
+// West Mountain Ridge — solidly anchors the West Curtain Wall & frames outer Terreno!
+export const WEST_MTNS: Massif[] = [
+  [-112, -8, 46, 36, 46, 0.18], // Direct stone anchor massif wrapping West Bastion (-98, -6)
+  [-106, -24, 30, 24, 30, -0.35], // Cliff shoulder wrapping behind wall joint
+  [-126, -54, 54, 40, 54, -0.14],
+  [-132, -100, 60, 46, 58, 0.2],
+  [-118, 28, 38, 26, 42, 0.3], // Outer south-west framing shoulder
+  [-194, 72, 62, 30, 58, -0.2], // Sweeping valley ridge past west meadow & Globais
+  [-214, 128, 68, 34, 64, 0.22], // Framing massif west of Globais
+  [-206, 186, 62, 26, 58, -0.18], // Low south-west closing ridge
+  [-214, -40, 74, 38, 68, 0.14], // Far west horizon range
+  [-228, 28, 78, 32, 72, -0.24],
+];
+
+// East Mountain Ridge — solidly anchors the East Curtain Wall & frames outer Terreno!
+export const EAST_MTNS: Massif[] = [
+  [120, 6, 46, 36, 48, -0.2], // Direct stone anchor massif wrapping East Bastion (107.5, 8)
+  [116, -12, 32, 24, 30, 0.32], // Cliff shoulder wrapping behind wall joint
+  [134, -44, 56, 42, 56, 0.14],
+  [138, -94, 62, 48, 60, -0.18],
+  [126, 42, 38, 26, 42, -0.28], // Outer south-east framing shoulder
+  [224, 88, 66, 32, 62, 0.18], // Sweeping valley ridge past east meadow
+  [248, 146, 72, 36, 66, -0.22], // Framing massif east of Terreno
+  [232, 202, 64, 28, 58, 0.2], // Low south-east closing ridge
+  [222, -32, 76, 40, 68, -0.15], // Far east horizon range
+  [244, 34, 80, 34, 72, 0.24],
+];
+
+/** Formatos e tons alternados; os dois que seguram a muralha são picos. */
+export function addValleyMountains(b: PartBuilder): void {
+  const kinds: MassifKind[] = ['peak', 'mesa', 'crags', 'peak', 'crags', 'mesa'];
+  const sides: Array<[string, Massif[], number]> = [
+    ['HorizonMtn', NORTH_MTNS, 1],
+    ['FlankMtnW', WEST_MTNS, 0],
+    ['FlankMtnE', EAST_MTNS, 3],
+  ];
+  for (const [prefix, list, offset] of sides) {
+    list.forEach((massif, i) => {
+      addMassif(b, prefix, massif, kinds[(i + offset) % kinds.length], prefix === 'HorizonMtn' ? i + 1 : i);
+    });
+  }
 }
 
 /** Pedras caídas e pinheiros no pé, do lado que olha para o vale. */
@@ -382,9 +454,14 @@ function addFoot(
   prefix: string,
   foot: Footprint,
   t: RockTones,
-  seed: number
+  seed: number,
+  start: number
 ): void {
   const { x, z, sx, sz } = foot;
+  const rocks = new SolidGrid();
+  for (const part of b.parts.slice(start)) {
+    if (isMountainRock(part.name)) rocks.add(toSolid(part));
+  }
   const dx = 7.5 - x;
   const dz = 50 - z;
   const len = Math.hypot(dx, dz) || 1;
@@ -396,14 +473,14 @@ function addFoot(
   for (let i = 0; i < 4; i++) {
     const size = Math.min(sx, sz) * (0.07 + hash2(seed, i, 47) * 0.11);
     const spot = place(-0.7 + i * 0.46 + (hash2(seed, i, 41) - 0.5) * 0.2, 0.92 + hash2(seed, i, 43) * 0.2);
-    const [px, pz] = clampToFoot(foot, spot[0], spot[1], size * 0.75);
+    const [px, pz] = outOfRock(rocks, clampToFoot(foot, spot[0], spot[1], size * 0.75), [dx / len, dz / len], size * 1.2);
     const ground = isOnHighland(px, pz) ? HIGHLAND_TOP : 0;
     addBoulder(b, `${prefix}Rock`, px, ground, pz, size, seed + i, fade(i % 2 ? t.bevel : t.top, haze(px, pz)));
   }
   for (let i = 0; i < 2; i++) {
     const scale = 0.75 + hash2(seed, i, 59) * 0.35;
     const spot = place(-0.35 + i * 0.6, 1.02 + hash2(seed, i, 53) * 0.14);
-    const [px, pz] = clampToFoot(foot, spot[0], spot[1], 4 * scale);
+    const [px, pz] = outOfRock(rocks, clampToFoot(foot, spot[0], spot[1], 4 * scale), [dx / len, dz / len], 6 * scale);
     const ground = isOnHighland(px, pz) ? HIGHLAND_TOP : 0;
     addRockPine(b, `${prefix}Tree`, px, ground, pz, scale, seed + i);
   }
@@ -533,9 +610,10 @@ export function addHighlands(b: PartBuilder): void {
     const [x, z, sx, sy, sz, yaw] = massif;
     const t = TONES[tone];
     const [ox, oz] = [x + sx * 0.16, z - sz * 0.13];
+    const start = b.parts.length;
     addCrag(b, 'BackRidge', x, z, sx * 0.76, sz * 0.7, sy * 0.66, yaw, t.side, t, bevel);
     addCrag(b, 'BackRidge', ox, oz, sx * 0.46, sz * 0.48, sy * 0.9 + HIGHLAND_TOP, yaw + 0.75, t.sideAlt, t, bevel);
-    if (bevel) addFoot(b, 'BackRidge', { x, z, sx, sz, yaw }, t, Math.round(x * 13 + z * 7));
+    if (bevel) addFoot(b, 'BackRidge', { x, z, sx, sz, yaw }, t, Math.round(x * 13 + z * 7), start);
   }
 
   // Mata distante: uma bola por copa, barata para celular

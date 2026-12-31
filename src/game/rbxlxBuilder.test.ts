@@ -289,19 +289,20 @@ test('Kingshot starter & expanded .rbxlx support 25 levels, 5 visual tiers, Cast
     );
   }
 
-  // Frontier wall/fence must span mountain-to-mountain in both starter (T1) and expanded (T5)
+  // Frontier wall/fence must span mountain-to-mountain in both starter (T1) and expanded (T5);
+  // overlap.test.ts confere que as pontas encostam na rocha sem entrar
   const starterWallXs = starterSpec.parts
     .filter((p) => p.name.startsWith('WoodFencePost'))
     .map((p) => p.position[0]);
   assert.ok(
-    Math.min(...starterWallXs) <= -95 && Math.max(...starterWallXs) >= 105,
+    Math.min(...starterWallXs) <= -85 && Math.max(...starterWallXs) >= 90,
     `Starter fence must reach both mountains, got [${Math.min(...starterWallXs)}, ${Math.max(...starterWallXs)}]`
   );
   const expandedWallXs = expandedSpec.parts
     .filter((p) => p.name.startsWith('Bastion'))
     .map((p) => p.position[0]);
   assert.ok(
-    Math.min(...expandedWallXs) <= -95 && Math.max(...expandedWallXs) >= 105,
+    Math.min(...expandedWallXs) <= -85 && Math.max(...expandedWallXs) >= 90,
     `Expanded fortress wall must reach both mountains, got [${Math.min(...expandedWallXs)}, ${Math.max(...expandedWallXs)}]`
   );
 
@@ -1112,7 +1113,7 @@ test('Zero trees, canopies, shrubs, rocks, fallen logs, or flowers clip into mou
 
   for (const stage of ['starter', 'expanded'] as const) {
     const spec = buildKingdomSceneSpec(createInitialKingdomState(stage));
-    const mtns = spec.parts.filter((p) => /^(HorizonMtn|FlankMtn)/.test(p.name)).map(obb);
+    const mtns = spec.parts.filter((p) => /^(HorizonMtn|FlankMtn[WE])(?!Tree|Rock)/.test(p.name)).map(obb);
     const walls = spec.parts
       .filter((p) => /^(CastleWall|Bastion|GateTower|LowWall|WoodFence)/.test(p.name))
       .map(obb);
@@ -1322,7 +1323,7 @@ test('Roblox exports realistic Future lighting, soft shadows, post-processing, a
   assert.ok(xml.includes('<float name="ShadowSoftness">0.28</float>'));
   assert.ok(xml.includes('<float name="EnvironmentDiffuseScale">0.85</float>'));
   assert.ok(xml.includes('<float name="EnvironmentSpecularScale">0.32</float>'));
-  assert.ok(xml.includes('<float name="ExposureCompensation">-0.05</float>'));
+  assert.ok(xml.includes('<float name="ExposureCompensation">-0.18</float>'));
   assert.ok(xml.includes('<Color3 name="ColorShift_Top">'));
   assert.ok(xml.includes('<Color3 name="ColorShift_Bottom">'));
   assert.ok(xml.includes('<float name="Glare">0.08</float>'));

@@ -343,7 +343,7 @@ local function paintMist()
 	-- Clara de dia, azul escura de noite, para nunca brilhar no escuro
 	local hour = Lighting.ClockTime
 	local night = hour < 6.2 or hour > 18.2
-	local color = night and Color3.fromRGB(116, 142, 188) or Color3.fromRGB(214, 232, 242)
+	local color = night and Color3.fromRGB(126, 138, 168) or Color3.fromRGB(228, 230, 230)
 	if color == mistTint then return end
 	mistTint = color
 	for _, part in ipairs(mistParts) do
