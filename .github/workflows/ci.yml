@@ -42,3 +42,16 @@ jobs:
 
       - name: Gerar o arquivo do Roblox sem publicar
         run: bun run publish:roblox -- --dry-run
+
+  # Check único para exigir antes de juntar no main.
+  ci-ok:
+    name: ci-ok
+    if: always()
+    needs: [testes]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Conferir o resultado dos testes
+        env:
+          RESULTADO: ${{ needs.testes.result }}
+        run: test "$RESULTADO" = "success"

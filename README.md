@@ -1,0 +1,43 @@
+# Kingshot: Construtor de Reino para Roblox
+
+App web que mostra o reino em 3D e gera o lugar do Roblox (`.rbxlx`).
+
+## Testes
+
+Rodam sozinhos em cada pull request e em cada envio para o `main` (workflow **Testes**):
+testes, lint, build e a geração do arquivo do Roblox sem publicar.
+O check que resume tudo é o `ci-ok`.
+
+## Publicar no Roblox
+
+A publicação é manual. Na aba **Actions**, abra **Publicar no Roblox**, clique em
+**Run workflow**, escolha a branch `main` e o tipo:
+
+- **Saved:** salva a versão no Roblox sem mostrar aos jogadores.
+- **Published:** publica para os jogadores.
+
+Recomendado: enviar primeiro como **Saved**, conferir no Studio e depois publicar.
+
+O envio substitui o lugar inteiro pelo reino inicial gerado pelo código. O que foi
+editado só no Studio não é mantido.
+
+### Segredos do repositório
+
+| Nome                 | O que é                    |
+| -------------------- | -------------------------- |
+| `ROBLOX_API_KEY`     | Chave da Open Cloud        |
+| `ROBLOX_UNIVERSE_ID` | ID da experiência (jogo)   |
+| `ROBLOX_PLACE_ID`    | ID do lugar dentro do jogo |
+
+A chave precisa da API **universe-places** com a operação **Write** para este jogo.
+Os servidores do GitHub mudam de IP, então deixe a chave sem restrição de IP.
+
+## Capturas de tela
+
+A pasta `public/assets/aistudio` (envios do AI Studio) não entra no repositório
+nem no site publicado.
+
+## Editando no AI Studio
+
+Antes de continuar no AI Studio, importe o projeto do GitHub outra vez, para um envio
+de lá não desfazer o que foi mudado aqui.
