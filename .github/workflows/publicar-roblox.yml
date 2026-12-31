@@ -25,10 +25,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - name: Publicar só a partir do main
-        if: github.ref != 'refs/heads/main'
+      # Outra branch só pode salvar (para conferir no Studio antes de juntar);
+      # o que os jogadores veem sai sempre do main.
+      - name: Publicar para os jogadores só a partir do main
+        if: github.ref != 'refs/heads/main' && inputs.version_type != 'Saved'
         run: |
-          echo "::error::Escolha a branch main em Run workflow."
+          echo "::error::Fora do main, escolha Saved em Run workflow."
           exit 1
 
       - uses: actions/checkout@v6

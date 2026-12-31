@@ -23,23 +23,24 @@ function addPitchedRoof(
   ridgeCol: RGB,
   yaw = 0
 ): void {
-  for (let i = 0; i < layers; i++) {
-    const t = i / layers;
-    const d = depthZ * (1 - t * 0.72);
-    const w = widthX - t * 0.6;
+  // Duas rampas formam o telhado de duas águas, da mesma altura do antigo em degraus
+  const height = layers * stepH;
+  const half = depthZ / 2;
+  [colA, colB].forEach((col, i) => {
+    const turn = yaw + i * Math.PI;
     b.boxOn(
       `${prefix}_${i}`,
-      cx,
-      baseY + i * stepH,
-      cz,
-      w,
-      stepH + 0.04,
-      d,
-      i % 2 === 0 ? colA : colB,
+      cx - Math.sin(turn) * (half / 2),
+      baseY,
+      cz - Math.cos(turn) * (half / 2),
+      widthX,
+      height,
+      half,
+      col,
       'smoothPlastic',
-      { rotation: [0, yaw, 0] }
+      { rotation: [0, turn, 0], shape: 'wedge' }
     );
-  }
+  });
   b.boxOn(
     `${prefix}Ridge`,
     cx,
@@ -536,9 +537,15 @@ export function addTownHall(b: PartBuilder, x: number, z: number, level: number)
           3.6,
           KPAL.stoneDeep
         );
-        b.boxOn('KeepTurret', tx, baseY + 2.0, tz, 3.2, shaftH, 3.2, KPAL.stoneDark);
-        b.boxOn('KeepTurretTrim', tx, turretTrimY, tz, 3.7, 0.8, 3.7, KPAL.stoneMid);
-        b.boxOn('KeepTurretCap', tx, turretTrimY + 0.8, tz, 4.0, 1.4, 4.0, KPAL.citadelRoofDark);
+        b.boxOn('KeepTurret', tx, baseY + 2.0, tz, 3.4, shaftH, 3.4, KPAL.stoneMid, 'smoothPlastic', {
+          shape: 'cylinder',
+        });
+        b.boxOn('KeepTurretTrim', tx, turretTrimY, tz, 3.8, 0.8, 3.8, KPAL.stoneLight, 'smoothPlastic', {
+          shape: 'cylinder',
+        });
+        b.boxOn('KeepTurretCap', tx, turretTrimY + 0.8, tz, 4.0, 1.4, 4.0, KPAL.citadelRoofMid, 'smoothPlastic', {
+          shape: 'cylinder',
+        });
         b.boxOn('KeepTurretSpire', tx, turretTrimY + 2.2, tz, 1.6, 1.8, 1.6, KPAL.gold);
       }
     }
@@ -747,7 +754,7 @@ export function addKitchen(b: PartBuilder, x: number, z: number, level: number):
   // Grounded hearth roof palette progression (straw -> clay -> cedar -> slate -> dark slate/brass)
   const rA =
     tier >= 4
-      ? KPAL.citadelRoofLight
+      ? KPAL.clayLight
       : tier === 3
         ? KPAL.shingleLight
         : tier === 2
@@ -755,7 +762,7 @@ export function addKitchen(b: PartBuilder, x: number, z: number, level: number):
           : KPAL.thatchBright;
   const rB =
     tier >= 4
-      ? KPAL.citadelRoofMid
+      ? KPAL.clayDark
       : tier === 3
         ? KPAL.shingleDark
         : tier === 2
@@ -1097,22 +1104,9 @@ export function addCottage(b: PartBuilder, x: number, z: number, level: number, 
     b.boxOn('CotChimCap', wx, baseY + 11.6, wz, 2.6, 0.55, 2.6, KPAL.stoneDeep, 'smoothPlastic', rOpt);
   }
 
-  const rA =
-    tier >= 5
-      ? KPAL.citadelRoofMid
-      : tier >= 4
-        ? KPAL.citadelRoofLight
-        : tier >= 2
-          ? KPAL.shingleLight
-          : KPAL.thatchBright;
-  const rB =
-    tier >= 5
-      ? KPAL.citadelRoofDark
-      : tier >= 4
-        ? KPAL.citadelRoofMid
-        : tier >= 2
-          ? KPAL.shingleDark
-          : KPAL.thatchDark;
+  // Casas sempre em palha, barro ou madeira: o azul-petróleo fica para o castelo e o comando
+  const rA = tier >= 4 ? KPAL.clayLight : tier >= 2 ? KPAL.shingleLight : KPAL.thatchBright;
+  const rB = tier >= 4 ? KPAL.clayMid : tier >= 2 ? KPAL.shingleDark : KPAL.thatchDark;
   const ridge = tier >= 5 ? KPAL.gold : KPAL.oakDark;
   addPitchedRoof(b, 'CotRoof', x, baseY + 5.75, z, 14.6, 11.2, 4, 1.08, rA, rB, ridge, yaw);
 }
@@ -2614,9 +2608,7 @@ function addAllianceHall(b: PartBuilder, x: number, z: number, level: number): v
 
   // Stepped navy slate gabled roof + golden alliance emblem crest
   b.boxOn('AliancaEave', x, roofBaseY, cz, 18.6, 0.72, 12.6, KPAL.oakDark);
-  b.boxOn('AliancaRoofA', x, roofBaseY + 0.72, cz, 17.6, 1.55, 11.2, roofCol);
-  b.boxOn('AliancaRoofB', x, roofBaseY + 2.27, cz, 15.8, 1.55, 8.0, roofCol);
-  b.boxOn('AliancaRoofC', x, roofBaseY + 3.82, cz, 14.2, 1.4, 4.6, roofCol);
+  addPitchedRoof(b, 'AliancaRoof', x, roofBaseY + 0.72, cz, 17.6, 11.2, 3, 1.5, roofCol, roofCol, trimCol);
   b.boxOn('AliancaRidge', x, roofBaseY + 5.22, cz, 14.8, 0.68, 1.4, trimCol);
 
   // Sculpted shield emblem over the front gable

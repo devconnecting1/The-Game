@@ -19,6 +19,7 @@ import {
 export type {
   CameraPreset,
   PartMaterial,
+  PartShape,
   RGB,
   SceneLightingSpec,
   ScenePartSpec,
@@ -32,7 +33,7 @@ export const KINGSHOT_LIGHTING: SceneLightingSpec = {
   outdoorAmbient: hex('#a9c2d1'),
   skyTop: hex('#569fd4'),
   skyHorizon: hex('#c8e4f0'),
-  atmosphereDensity: 0.24,
+  atmosphereDensity: 0.17,
   atmosphereColor: hex('#cce5f2'),
   atmosphereDecay: hex('#8aaec4'),
   atmosphereOffset: 0.14,
@@ -77,14 +78,14 @@ export const KINGSHOT_CAMERA_PRESETS: CameraPreset[] = [
   {
     id: 'cozinhaInt',
     label: 'Cozinha Int',
-    position: [-30.0, 3.5, -5.4],
-    target: [-28.1, 2.5, -18.0],
+    position: [-37.0, 3.5, -8.4],
+    target: [-35.1, 2.5, -21.0],
   },
   {
     id: 'torre',
     label: 'Torre',
-    position: [-38, 36, 56],
-    target: [-20, 4, 18],
+    position: [-46, 36, 60],
+    target: [-28, 4, 22],
   },
   {
     id: 'rio',
@@ -101,8 +102,8 @@ export const KINGSHOT_CAMERA_PRESETS: CameraPreset[] = [
   {
     id: 'forja',
     label: 'Forja',
-    position: [98, 38, 14],
-    target: [56, 4, -34],
+    position: [114, 38, 8],
+    target: [72, 4, -40],
   },
   {
     id: 'vila',

@@ -2,6 +2,16 @@
 
 App web que mostra o reino em 3D e gera o lugar do Roblox (`.rbxlx`).
 
+## Visual de desenho e mapa
+
+- **Formas:** além do bloco, a cena usa rampa (`wedge`), cilindro em pé (`cylinder`) e
+  esfera (`ball`). A web e o Roblox saem do mesmo código (`PartBuilder`, campo `shape`).
+- **Contorno:** na web é um casco escuro em volta de cada peça; no Roblox é um `Highlight`
+  por construção e um para o cenário (o Roblox mostra até 255 ao mesmo tempo).
+- **Luz:** na web, material de desenho com três degraus; no Roblox, só peças lisas, cor
+  mais viva e menos névoa (o Roblox não aceita shader próprio).
+- **Vila:** caminhos curvos de terra em dois anéis em volta do castelo.
+
 ## Testes
 
 Rodam sozinhos em cada pull request e em cada envio para o `main` (workflow **Testes**):
@@ -11,12 +21,15 @@ O check que resume tudo é o `ci-ok`.
 ## Publicar no Roblox
 
 A publicação é manual. Na aba **Actions**, abra **Publicar no Roblox**, clique em
-**Run workflow**, escolha a branch `main` e o tipo:
+**Run workflow**, escolha a branch e o tipo:
 
 - **Saved:** salva a versão no Roblox sem mostrar aos jogadores.
 - **Published:** publica para os jogadores.
 
 Recomendado: enviar primeiro como **Saved**, conferir no Studio e depois publicar.
+
+Para conferir uma mudança antes de juntar, escolha a branch dela com **Saved** e abra o
+lugar no Studio. **Published** só funciona a partir da `main`.
 
 O envio substitui o lugar inteiro pelo reino inicial gerado pelo código. O que foi
 editado só no Studio não é mantido.

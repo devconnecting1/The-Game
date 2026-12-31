@@ -76,8 +76,26 @@ const MATERIAL_TOKEN: Record<PartMaterial, number> = {
   leafyGrass: 272,
 };
 
+/** Converte a forma da cena para o que o Roblox entende (o cilindro dele deita no eixo X). */
+export function toRobloxGeometry(part: ScenePartSpec): {
+  size: [number, number, number];
+  rotation?: [number, number, number];
+} {
+  if (part.shape !== 'cylinder') return { size: part.size, rotation: part.rotation };
+  const [d, h] = part.size;
+  return { size: [h, d, d], rotation: [0, 0, Math.PI / 2] };
+}
+
+const SHAPE_TOKEN = { ball: 0, cylinder: 2 } as const;
+
 function serializePart(part: ScenePartSpec): string {
-  const [sx, sy, sz] = part.size;
+  const geo = toRobloxGeometry(part);
+  const [sx, sy, sz] = geo.size;
+  const className = part.shape === 'wedge' ? 'WedgePart' : part.className;
+  const shapeProp =
+    part.shape === 'ball' || part.shape === 'cylinder'
+      ? `<token name="shape">${SHAPE_TOKEN[part.shape]}</token>\n        `
+      : '';
   const [cr, cg, cb] = part.color;
   const material = MATERIAL_TOKEN[part.material];
   const transparency = part.transparency ?? 0;
@@ -120,12 +138,12 @@ function serializePart(part: ScenePartSpec): string {
   // Static Workspace parts never need touch physics or click raycasts (Hit_ owns all plot clicks)
   const extraFlags = `${isNoShadowProp || isFlatGround ? '<bool name="CastShadow">false</bool>\n        ' : ''}<bool name="CanQuery">false</bool>\n        <bool name="CanTouch">false</bool>\n        `;
 
-  return `<Item class="${part.className}" referent="${nextRef(part.className === 'SpawnLocation' ? 'SPAWN' : 'PART')}">
+  return `<Item class="${className}" referent="${nextRef(part.className === 'SpawnLocation' ? 'SPAWN' : 'PART')}">
       <Properties>
         <bool name="Anchored">${part.anchored}</bool>
         ${spawnProps}
         <bool name="CanCollide">${part.canCollide}</bool>
-        ${extraFlags}${xmlCFrame(part.position, part.rotation)}
+        ${extraFlags}${shapeProp}${xmlCFrame(part.position, geo.rotation)}
         <Color3 name="Color">
           <R>${fmt(cr)}</R><G>${fmt(cg)}</G><B>${fmt(cb)}</B>
         </Color3>
@@ -176,7 +194,29 @@ export function buildRbxlxFromSpec(spec: SceneSpec): string {
   // Castle-linked frontier wall are rendered purely locally from ReplicatedStorage.KingshotPrefabs
   // so no player can ever see or modify another player's Base or Terreno!
   const staticParts = spec.parts.filter((part) => !part.plotId && !isMutableWallPart(part.name));
-  const staticXml = staticParts.map(serializePart).join('\n');
+  // Árvores, arbustos, pedras e montanhas vão num grupo com contorno de desenho;
+  // o chão e os caminhos ficam fora para o traço não virar moldura no terreno.
+  const isScenery = (name: string) => /^(Pine|Oak|Birch|Cypress|Shrub|Rock|LogFallen|HorizonMtn|FlankMtn)/.test(name);
+  const scenery = staticParts.filter((part) => isScenery(part.name));
+  const ground = staticParts.filter((part) => !isScenery(part.name));
+  const staticXml = `${ground.map(serializePart).join('\n')}
+    <Item class="Model" referent="${nextRef('SCN')}">
+      <Properties>
+        <string name="Name">CenarioDesenho</string>
+      </Properties>
+      ${scenery.map(serializePart).join('\n')}
+      <Item class="Highlight" referent="${nextRef('HL')}">
+        <Properties>
+          <string name="Name">ContornoDesenho</string>
+          <token name="DepthMode">1</token>
+          <float name="FillTransparency">1</float>
+          <Color3 name="OutlineColor">
+            <R>0.19</R><G>0.14</G><B>0.12</B>
+          </Color3>
+          <float name="OutlineTransparency">0.1</float>
+        </Properties>
+      </Item>
+    </Item>`;
 
   const l = spec.lighting;
 
@@ -232,10 +272,10 @@ export function buildRbxlxFromSpec(spec: SceneSpec): string {
     <Item class="ColorCorrectionEffect" referent="${nextRef('CC')}">
       <Properties>
         <float name="Brightness">0</float>
-        <float name="Contrast">0.08</float>
+        <float name="Contrast">0.12</float>
         <bool name="Enabled">true</bool>
         <string name="Name">KingshotColorGrade</string>
-        <float name="Saturation">0.06</float>
+        <float name="Saturation">0.22</float>
         <Color3 name="TintColor">
           <R>1</R><G>0.985</G><B>0.955</B>
         </Color3>

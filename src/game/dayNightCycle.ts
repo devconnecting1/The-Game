@@ -111,14 +111,14 @@ export interface RegionLampDef {
 /** 15 collision-free street lamp positions covering Base, Terreno & Globais districts. */
 export const REGION_STREET_LAMPS: RegionLampDef[] = [
   // Base quarters (8 balanced lamps)
-  { id: 'nw', x: -18, z: -34 },
-  { id: 'ne', x: 18, z: -34 },
-  { id: 'wn', x: -34, z: -36 },
-  { id: 'wm', x: -44, z: 2 },
-  { id: 'em', x: 47, z: 2 },
-  { id: 'ws', x: -44, z: 34 },
-  { id: 'sw', x: -16, z: 29 },
-  { id: 'se', x: 26, z: 42 },
+  { id: 'nw', x: -15, z: -46 },
+  { id: 'ne', x: 22, z: -45 },
+  { id: 'wn', x: -44, z: -38 },
+  { id: 'wm', x: -57, z: 6 },
+  { id: 'em', x: 63, z: 4 },
+  { id: 'ws', x: -56, z: 41 },
+  { id: 'sw', x: -14, z: 31 },
+  { id: 'se', x: 31, z: 44 },
   // Outer Terreno district (4 balanced lamps)
   { id: 'tw', x: 14, z: 127 },
   { id: 'tnw', x: 44, z: 124 },
