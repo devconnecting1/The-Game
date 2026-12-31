@@ -795,6 +795,29 @@ export function getPlotSellRefund(
   };
 }
 
+/**
+ * O que uma construção paga por minuto no nível atual, já com os móveis evoluídos.
+ * Sem nível (ainda não construída) devolve a prévia do nível 1.
+ */
+export function getPlotProductionPerMinute(
+  def: PlotDefinition,
+  rt: PlotRuntimeState
+): { food: number; gold: number } {
+  const base = getEffectiveBaseProduction(def, rt);
+  const lvScale = 1 + (Math.max(1, rt.level) - 1) * 0.22;
+  let food = Math.round(base.food * lvScale);
+  let gold = Math.round(base.gold * lvScale);
+  if (rt.level > 0 && hasCutawayInterior(def.kind)) {
+    const levels = getEffectiveFurnitureLevels(def.kind, rt);
+    for (const item of getInteriorItems(def.kind)) {
+      const extra = Math.max(0, (levels[item.id] ?? item.startLevel) - item.startLevel);
+      food += extra * item.foodPerMinPerLv;
+      gold += extra * item.goldPerMinPerLv;
+    }
+  }
+  return { food, gold };
+}
+
 export function computeKingdomTotals(state: KingdomState): KingdomTotals {
   let foodPerTick = 0;
   let goldPerTick = 0;
@@ -818,8 +841,9 @@ export function computeKingdomTotals(state: KingdomState): KingdomTotals {
       defenseDps += Math.round(ts.dps * lvScale);
     } else {
       const prod = getEffectiveBaseProduction(def, rt);
-      foodPerTick += Math.round(prod.food * lvScale);
-      goldPerTick += Math.round(prod.gold * lvScale);
+      const perMinute = getPlotProductionPerMinute(def, rt);
+      foodPerTick += perMinute.food;
+      goldPerTick += perMinute.gold;
       populationCap += Math.round(prod.popCap * (1 + (rt.level - 1) * 0.16));
       power += Math.round(prod.power * lvScale);
       if (hasCutawayInterior(def.kind)) {
@@ -829,12 +853,8 @@ export function computeKingdomTotals(state: KingdomState): KingdomTotals {
           const flv = fLevels[item.id] ?? item.startLevel;
           if (flv > item.startLevel) {
             const extra = flv - item.startLevel;
-            foodPerTick += extra * item.foodPerMinPerLv;
-            goldPerTick += extra * item.goldPerMinPerLv;
             power += extra * item.powerPerLv;
           } else if (item.startLevel === 0 && flv > 0) {
-            foodPerTick += flv * item.foodPerMinPerLv;
-            goldPerTick += flv * item.goldPerMinPerLv;
             power += flv * item.powerPerLv;
           }
         }

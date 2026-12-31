@@ -43,6 +43,7 @@ O Roblox só muda quando o `.rbxlx` é gerado de novo e enviado (ver "Publicar")
 | `constructionTimers.ts`                 | Tempos de obra e andaimes              | `kingshotLuau.ts`   |
 | `worldMapSpec.ts`                       | `KingshotMundoDados` (Mapa do Mundo)   | `worldLuau.ts`      |
 | `GATHER_RULES` e `BOT_RULES`            | Regras da coleta e do ataque           | `worldLuau.ts`      |
+| Produção base e móveis                  | Números do cartão "Produção automática" | `kingshotLuau.ts`  |
 
 (Os arquivos estão em `src/game/`.)
 
@@ -76,7 +77,7 @@ Quase tudo abaixo está em `src/game/kingshotLuau.ts`, às vezes **duas vezes** 
 | `TOWER_SPECS`, `RESOURCE_PLOT_SPECS`, `TROOP_SPECS` | `TOWER_STATS`, `RESOURCE_STATS`, `TROOP_STATS`         |
 | `INTERIOR_FURNITURE` (`buildingInteriors.ts`)       | `INTERIOR_FURNITURE`, `CLIENT_INTERIOR_FURNITURE`      |
 | `getUpgradeCost`, `getVisualTier`, níveis liberados | funções e constantes com o mesmo papel                 |
-| Produção e poder (`computeKingdomTotals`)           | `computeResourceRatesPerMinute`, `CLIENT_PROD_BASE`    |
+| Produção e poder (`computeKingdomTotals`)           | `computeResourceRatesPerMinute` e o `0.22` do cartão   |
 | Primeiros passos (`REQUIRED_BASE_RESOURCE_PLOTS`)   | `REQUIRED_BASE_RESOURCES` e `CLIENT_REQUIRED_BASE_RESOURCES`      |
 | Câmera da vila (`cameraLimits.ts`)                  | `CAM_*` e `FREE_CAM_*` no cliente                      |
 | Câmera do Mundo (`components/WorldViewport.tsx`)    | `MIN_DIST`, `MAX_DIST`, `FOV` em `worldLuau.ts`        |
@@ -98,15 +99,9 @@ Quase tudo abaixo está em `src/game/kingshotLuau.ts`, às vezes **duas vezes** 
 As que o teste de paridade conhece estão em `KNOWN_DIFFERENCES`
 (`src/game/webRobloxParity.test.ts`).
 
-1. **Cartão "Produção automática" no Roblox mostra números errados.** O servidor paga o mesmo
-   que a web, mas o cartão usa `CLIENT_PROD_BASE` e 0,16 por nível (o certo é 0,22). Erra no
-   moinho, salão, serraria, fundição, quartel e nos abrigos 3 e 4. Recomendado: gerar o cartão a
-   partir de `kingdomState.ts`.
-2. **Muralha com o Castelo nos níveis 2 a 4:** a web mostra a muralha de pedra baixa; o Roblox,
-   a cerca de madeira.
-3. **Poder:** a web recalcula tudo e soma o bônus da muralha (600 + 450 por estágio). O Roblox
+1. **Poder:** a web recalcula tudo e soma o bônus da muralha (600 + 450 por estágio). O Roblox
    vai somando a cada ação e não soma esse bônus do mesmo jeito. O teste não cobre.
-4. **Alcance das torres:** web 42, 56 e 48; Roblox 52, 66 e 58. Nenhum lado usa no jogo ainda.
+2. **Alcance das torres:** web 42, 56 e 48; Roblox 52, 66 e 58. Nenhum lado usa no jogo ainda.
 
 ## Como conferir antes de ver no Roblox
 

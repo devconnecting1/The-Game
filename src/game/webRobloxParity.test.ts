@@ -56,6 +56,7 @@ import {
   TROOP_SPECS,
   type KingdomState,
   type PlotDefinition,
+  type PlotRuntimeState,
   type ResourceBuildingKind,
   type TowerType,
 } from './kingdomState';
@@ -77,38 +78,6 @@ const KNOWN_DIFFERENCES: Record<string, [unknown, unknown]> = {
   'torre arrow: alcance': [42, 52],
   'torre ballista: alcance': [56, 66],
   'torre cannon: alcance': [48, 58],
-  // O cartão "Produção automática" do Roblox mostra números que o servidor não paga.
-  'cartao de producao: por nivel': [0.22, 0.16],
-  'cartao de producao: moinho': [
-    { food: 65, gold: 15 },
-    { food: 52, gold: 8 },
-  ],
-  'cartao de producao: salao': [
-    { food: 10, gold: 45 },
-    { food: 16, gold: 38 },
-  ],
-  'cartao de producao: serraria': [
-    { food: 0, gold: 78 },
-    { food: 12, gold: 30 },
-  ],
-  'cartao de producao: fundicao': [
-    { food: 0, gold: 92 },
-    { food: 0, gold: 58 },
-  ],
-  'cartao de producao: quartel': [
-    { food: 0, gold: 20 },
-    { food: 0, gold: 14 },
-  ],
-  'cartao de producao: casa3': [
-    { food: 0, gold: 24 },
-    { food: 0, gold: 18 },
-  ],
-  'cartao de producao: casa4': [
-    { food: 0, gold: 24 },
-    { food: 0, gold: 18 },
-  ],
-  // Nos níveis 2 a 4 do Castelo a web mostra a muralha de pedra baixa e o Roblox, a cerca.
-  'muralha: niveis do Castelo com desenho diferente': [[], [2, 3, 4]],
 };
 
 /** Junta as diferenças para a falha mostrar todas de uma vez. */
@@ -332,16 +301,18 @@ test('paridade: cada construção em qualquer nível (1 a 25) é igual na web e 
 test('paridade: a muralha que evolui com o Castelo é a mesma na web e no Roblox', () => {
   // Regra do cliente Roblox para escolher o desenho; se mudar, o teste precisa acompanhar.
   assert.ok(
-    clientLuau.includes('local targetTier = math.max(1, getVisualTier(keepLevel))'),
+    clientLuau.includes('local targetTier = keepLevel >= 2 and math.max(2, getVisualTier(keepLevel)) or 1'),
     'rebuildCastleWall mudou: atualize o teste da muralha'
   );
+  // A cor por nível do Castelo muda mesmo quando o desenho não muda (níveis 2 a 4 e 5).
+  assert.ok(clientLuau.includes('local wallKey = targetTier * 10 + PREFABS._tier'));
   const different: number[] = [];
   for (let level = 1; level <= 25; level += 1) {
     // A web marca a muralha como construída a partir do Castelo nível 2 (upgradePlot).
     const web = new PartBuilder();
     addFrontierWall(web, level >= 2, level);
     const probe = createComparer();
-    const tier = Math.max(1, getVisualTier(level));
+    const tier = level >= 2 ? Math.max(2, getVisualTier(level)) : 1;
     comparePrefab(probe, `wall:t${tier}`, web.parts, prefabs[`wall:t${tier}`]);
     try {
       probe.done();
@@ -575,10 +546,14 @@ test('paridade: terrenos, custos, produção e níveis têm os mesmos valores na
 });
 
 /** Produção que a web calcula para um reino com só aquela construção. */
-function webProduction(plotId: string, level: number): { food: number; gold: number } {
+function webProduction(
+  plotId: string,
+  level: number,
+  extra: Partial<PlotRuntimeState> = {}
+): { food: number; gold: number } {
   const state: KingdomState = createInitialKingdomState('starter');
   for (const id of Object.keys(state.plots)) state.plots[id] = { level: 0 };
-  state.plots[plotId] = { level };
+  state.plots[plotId] = { level, ...extra };
   const totals = computeKingdomTotals(state);
   return { food: totals.foodPerTick, gold: totals.goldPerTick };
 }
@@ -590,13 +565,33 @@ test('paridade: a produção mostrada e paga no Roblox é a que a web calcula', 
   compare.same('produção paga no nível 11: comida', webProduction('moinho', 11).food, Math.floor(moinho.food * (1 + 10 * serverPerLevel) + 0.5));
   compare.same('produção paga no nível 11: ouro', webProduction('moinho', 11).gold, Math.floor(moinho.gold * (1 + 10 * serverPerLevel) + 0.5));
 
-  const card = luaLocal(clientLuau, 'CLIENT_PROD_BASE') as Record<string, LuaValue>;
+  // O cartão "Produção automática" usa as mesmas bases, o mesmo ganho por nível e os móveis.
   const [cardPerLevel] = capture(clientLuau, /local mult = 1 \+ \(lv - 1\) \* ([\d.]+)/);
   compare.same('cartao de producao: por nivel', serverPerLevel, cardPerLevel);
+
+  const plots = luaLocal(clientLuau, 'PLOT_PROD') as Record<string, LuaValue>;
   for (const def of PLOT_DEFINITIONS) {
-    if (def.customizableResource || !card[def.kind]) continue;
-    compare.same(`cartao de producao: ${def.id}`, webProduction(def.id, 1), card[def.kind]);
+    if (def.customizableResource) continue;
+    compare.same(`cartao de producao: ${def.id}`, webProduction(def.id, 1), plots[def.id]);
   }
+
+  const resources = luaLocal(clientLuau, 'RESOURCE_PROD') as Record<string, LuaValue>;
+  for (const kind of Object.keys(RESOURCE_PLOT_SPECS) as ResourceBuildingKind[]) {
+    compare.same(
+      `cartao de producao: lote com ${kind}`,
+      webProduction('terreno1', 1, { resourceKind: kind }),
+      resources[kind]
+    );
+  }
+
+  const furniture = luaLocal(clientLuau, 'FURNITURE_PROD') as Record<string, LuaRecord[]>;
+  const paid = luaLocal(serverLuau, 'INTERIOR_FURNITURE') as Record<string, LuaRecord[]>;
+  const pick = (f: LuaRecord, food: string, gold: string) => [f.id, f.startLv, f.maxLv, f[food], f[gold]];
+  compare.same(
+    'cartao de producao: moveis',
+    Object.entries(paid).map(([kind, items]) => [kind, items.map((f) => pick(f, 'foodPerLv', 'goldPerLv'))]),
+    Object.entries(furniture).map(([kind, items]) => [kind, items.map((f) => pick(f, 'food', 'gold'))])
+  );
   compare.done();
 });
 
