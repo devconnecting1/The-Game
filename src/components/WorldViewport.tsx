@@ -198,7 +198,8 @@ export const WorldViewport: React.FC<WorldViewportProps> = ({
     sun.shadow.camera.near = 20;
     sun.shadow.camera.far = 800;
     sun.shadow.bias = -0.0006;
-    sun.shadow.normalBias = 0.2;
+    // Sem isto os blocos altos das montanhas ganham listras de sombra
+    sun.shadow.normalBias = 1.2;
     scene.add(sun, sun.target);
 
     // Peças do mundo inteiro, agrupadas por quadrado, forma e tipo de brilho

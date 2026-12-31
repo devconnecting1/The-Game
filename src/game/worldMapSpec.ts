@@ -36,6 +36,11 @@ export type PrefabKey =
   | 'pedrao'
   | 'flores'
   | 'montanha'
+  | 'picoAzul'
+  | 'falesia'
+  | 'plato'
+  | 'agulhas'
+  | 'penedos'
   | 'morro'
   | 'laje'
   | 'cidade1'
@@ -234,6 +239,67 @@ function pyramid(
   }
 }
 
+/** Tons das montanhas: face na sombra azulada, pedra quente e topo creme. */
+const PEDRA = {
+  azul: hex('#587091'),
+  azulClara: hex('#768fae'),
+  quente: hex('#bd9466'),
+  quenteClara: hex('#d3b184'),
+  quenteEscura: hex('#a17d57'),
+  creme: hex('#e6dabc'),
+  cremeClaro: hex('#f1e9d2'),
+  neve: hex('#f1ead8'),
+};
+
+/**
+ * Bloco de rocha com o topo claro chanfrado: corpo, tampa, tampa girada (o contorno
+ * vira um polígono, não um quadrado) e um contraforte inclinado na frente.
+ */
+function crag(
+  b: PartBuilder,
+  x: number,
+  z: number,
+  w: number,
+  d: number,
+  h: number,
+  yaw: number,
+  side: RGB,
+  sideLight: RGB
+): void {
+  const small = Math.min(w, d);
+  block(b, 'MtnBloco', x, -1, z, w, h, d, side, yaw);
+  block(b, 'MtnTopo', x, h - 1, z, w + 0.8, 2.4, d + 0.8, PEDRA.creme, yaw);
+  block(b, 'MtnTopo', x, h - 1.1, z, small * 0.86, 2.3, small * 0.86, PEDRA.creme, yaw + Math.PI / 4);
+  block(b, 'MtnTopo', x, h + 1.4, z, w * 0.74, 1.1, d * 0.74, PEDRA.cremeClaro, yaw);
+  const out = d / 2 + 1.6;
+  wedge(
+    b,
+    'MtnEncosta',
+    x + Math.sin(yaw) * out,
+    -1,
+    z + Math.cos(yaw) * out,
+    w * 0.55,
+    h * 0.55,
+    3.4,
+    sideLight,
+    yaw + Math.PI
+  );
+}
+
+/** Montanha de picos em pirâmide, com a ponta clara nos mais altos. */
+function peaks(b: PartBuilder, rock: RGB, light: RGB, dark: RGB): void {
+  round(b, 'MtnPe', 0, -0.45, 0, 44, 0.7, hex('#7bb04f'));
+  round(b, 'MtnPe', 2, -0.3, -1, 34, 0.8, hex('#93a95a'));
+  pyramid(b, 'MtnCrista', 0, -1, 0, 17, 25, rock, 0.3);
+  pyramid(b, 'MtnCrista', -11, -1, 6, 11, 14, dark, -0.4);
+  pyramid(b, 'MtnCrista', 11, -1, 5, 10, 12, light, 0.9);
+  pyramid(b, 'MtnCrista', 6, -1, -9, 13, 18, dark, 0.1);
+  // A ponta é a mesma pirâmide reduzida ao terço de cima, um pouco maior para não piscar
+  const tip = 0.3;
+  pyramid(b, 'MtnPico', 0, -1 + 25 * (1 - tip), 0, 17 * tip + 0.25, 25 * tip + 0.3, PEDRA.neve, 0.3);
+  pyramid(b, 'MtnPico', 6, -1 + 18 * (1 - tip), -9, 13 * tip + 0.2, 18 * tip + 0.25, PEDRA.neve, 0.1);
+}
+
 /** Telhado de duas águas (duas rampas), com a água da frente mais clara. */
 function gable(
   b: PartBuilder,
@@ -373,21 +439,47 @@ const PREFAB_BUILDERS: Record<PrefabKey, (b: PartBuilder) => void> = {
     ball(b, 'Flor', 0.5, 0.5, 1, 0.8, KPAL.flowerCoral);
   },
   montanha(b) {
-    const rock = hex('#bd9466');
-    const rockLight = hex('#d3b184');
-    const rockDark = hex('#a17d57');
-    const snow = hex('#f1ead8');
+    peaks(b, PEDRA.quente, PEDRA.quenteClara, PEDRA.quenteEscura);
+  },
+  picoAzul(b) {
+    peaks(b, PEDRA.azulClara, hex('#8ea5c0'), PEDRA.azul);
+  },
+  falesia(b) {
     round(b, 'MtnPe', 0, -0.45, 0, 44, 0.7, hex('#7bb04f'));
-    round(b, 'MtnPe', 2, -0.3, -1, 34, 0.8, hex('#93a95a'));
-    // Picos em pirâmide: faces limpas, com a ponta clara nos mais altos
-    pyramid(b, 'MtnCrista', 0, -1, 0, 17, 25, rock, 0.3);
-    pyramid(b, 'MtnCrista', -11, -1, 6, 11, 14, rockDark, -0.4);
-    pyramid(b, 'MtnCrista', 11, -1, 5, 10, 12, rockLight, 0.9);
-    pyramid(b, 'MtnCrista', 6, -1, -9, 13, 18, rockDark, 0.1);
-    // A ponta é a mesma pirâmide reduzida ao terço de cima, um pouco maior para não piscar
-    const tip = 0.3;
-    pyramid(b, 'MtnPico', 0, -1 + 25 * (1 - tip), 0, 17 * tip + 0.25, 25 * tip + 0.3, snow, 0.3);
-    pyramid(b, 'MtnPico', 6, -1 + 18 * (1 - tip), -9, 13 * tip + 0.2, 18 * tip + 0.25, snow, 0.1);
+    crag(b, -10, 2, 17, 15, 17, 0.25, PEDRA.azul, PEDRA.azulClara);
+    crag(b, 6, -4, 19, 17, 27, -0.15, PEDRA.azul, PEDRA.azulClara);
+    crag(b, 14, 8, 11, 11, 11, 0.6, PEDRA.azulClara, hex('#8ea5c0'));
+    crag(b, -4, -13, 15, 13, 22, 0.5, PEDRA.azulClara, hex('#8ea5c0'));
+  },
+  plato(b) {
+    round(b, 'MtnPe', 0, -0.45, 0, 38, 0.7, hex('#7bb04f'));
+    crag(b, 1, 1, 24, 19, 12, 0.1, PEDRA.quente, PEDRA.quenteClara);
+    crag(b, -5, -4, 15, 13, 19, -0.35, PEDRA.quenteEscura, PEDRA.quente);
+    crag(b, 13, 8, 9, 9, 7, 0.7, PEDRA.quenteClara, hex('#e0c498'));
+    // Pinheirinhos no alto
+    for (const [px, pz, base] of [
+      [-7, -5, 21],
+      [-2, -2, 21],
+      [7, 4, 14],
+    ] as const) {
+      round(b, 'MtnMata', px, base, pz, 4.2, 1.6, hex('#2f7d45'));
+      round(b, 'MtnMata', px, base + 1.6, pz, 3, 1.5, hex('#38904f'));
+      round(b, 'MtnMata', px, base + 3.1, pz, 1.7, 1.4, hex('#45a35c'));
+    }
+  },
+  agulhas(b) {
+    round(b, 'MtnPe', 0, -0.45, 0, 30, 0.7, hex('#93a95a'));
+    pyramid(b, 'MtnCrista', 0, -1, 0, 8, 32, PEDRA.azul, 0.2);
+    pyramid(b, 'MtnCrista', -8, -1, 5, 6, 21, PEDRA.azulClara, -0.5);
+    pyramid(b, 'MtnCrista', 8, -1, 3, 5.5, 17, PEDRA.azul, 0.8);
+    pyramid(b, 'MtnCrista', 4, -1, -8, 7, 25, PEDRA.azulClara, 0.5);
+    pyramid(b, 'MtnPico', 0, -1 + 32 * 0.68, 0, 8 * 0.32 + 0.2, 32 * 0.32 + 0.25, PEDRA.cremeClaro, 0.2);
+    pyramid(b, 'MtnPico', 4, -1 + 25 * 0.68, -8, 7 * 0.32 + 0.2, 25 * 0.32 + 0.25, PEDRA.cremeClaro, 0.5);
+  },
+  penedos(b) {
+    crag(b, 0, 0, 7, 6, 4.5, 0.4, PEDRA.azulClara, hex('#8ea5c0'));
+    crag(b, 6.5, 3, 4.2, 4, 2.4, 1.1, PEDRA.azul, PEDRA.azulClara);
+    ball(b, 'MtnSeixo', -5, 1, 3.5, 3.6, PEDRA.cremeClaro);
   },
   morro(b) {
     round(b, 'MtnMorro', 0, -0.4, 0, 30, 2.4, hex('#8cb556'));
@@ -779,10 +871,27 @@ const STARTER_PLACES: Array<[PlaceKind, number, number, number]> = [
   ['onca', 66, 112, 3],
 ];
 
-const STARTER_MOUNTAINS: Array<[number, number, number]> = [
-  [-168, -36, 1.25],
-  [168, -56, 1.4],
-  [-30, -150, 1.5],
+type MountainKey = 'montanha' | 'picoAzul' | 'falesia' | 'plato' | 'agulhas' | 'penedos' | 'morro';
+
+/** Raio que cada formato ocupa, para nada nascer em cima. */
+const MOUNTAIN_RADIUS: Record<MountainKey, number> = {
+  montanha: 24,
+  picoAzul: 24,
+  falesia: 24,
+  plato: 20,
+  agulhas: 16,
+  penedos: 9,
+  morro: 15,
+};
+
+const ROCKY_MOUNTAINS: MountainKey[] = ['montanha', 'falesia', 'plato', 'agulhas', 'picoAzul'];
+const RING_FRONT: MountainKey[] = ['falesia', 'plato', 'falesia', 'montanha', 'agulhas', 'falesia', 'picoAzul'];
+const RING_BACK: MountainKey[] = ['montanha', 'picoAzul', 'falesia', 'picoAzul', 'montanha'];
+
+const STARTER_MOUNTAINS: Array<[MountainKey, number, number, number]> = [
+  ['falesia', -168, -36, 1.2],
+  ['plato', 168, -56, 1.4],
+  ['montanha', -30, -150, 1.5],
 ];
 
 function randomKind(region: RegionId, r: number): PlaceKind {
@@ -859,12 +968,12 @@ export function buildWorldMap(): WorldMap {
   for (const [kind, x, z, level] of STARTER_PLACES) addPlace(kind, x, z, level);
 
   // Montanhas: as da primeira tela, algumas no interior e o anel que fecha o mapa
-  const addMountain = (prefab: 'montanha' | 'morro', x: number, z: number, scale: number) => {
+  const addMountain = (prefab: MountainKey, x: number, z: number, scale: number) => {
     const yaw = (hash2(Math.round(x), Math.round(z), 31) - 0.5) * 0.9;
     landmarks.push({ prefab, x, z, yaw, scale });
-    keep.push({ x, z, r: (prefab === 'montanha' ? 24 : 15) * scale });
+    keep.push({ x, z, r: MOUNTAIN_RADIUS[prefab] * scale });
   };
-  for (const [x, z, s] of STARTER_MOUNTAINS) addMountain('montanha', x, z, s);
+  for (const [prefab, x, z, s] of STARTER_MOUNTAINS) addMountain(prefab, x, z, s);
 
   for (let i = -3; i <= 3; i++) {
     for (let j = -3; j <= 3; j++) {
@@ -873,7 +982,14 @@ export function buildWorldMap(): WorldMap {
       if (Math.hypot(x, z) < 250 || Math.abs(x) > 700 || Math.abs(z) > 700) continue;
       const rocky = getRegion(x, z) === 'serra';
       if (hash2(i, j, 43) > (rocky ? 0.9 : 0.45)) continue;
-      const prefab = rocky || hash2(i, j, 44) < 0.5 ? 'montanha' : 'morro';
+      const pick = hash2(i, j, 44);
+      const prefab: MountainKey = rocky
+        ? ROCKY_MOUNTAINS[Math.floor(pick * ROCKY_MOUNTAINS.length)]
+        : pick < 0.5
+          ? 'morro'
+          : pick < 0.75
+            ? 'plato'
+            : 'montanha';
       const scale = 1 + hash2(i, j, 45) * 0.6;
       if (isFree(keep, x, z, 30 * scale)) addMountain(prefab, x, z, scale);
     }
@@ -887,7 +1003,19 @@ export function buildWorldMap(): WorldMap {
         const x = side === 0 ? along : side === 1 ? along : side === 2 ? -out : out;
         const z = side === 0 ? -out : side === 1 ? out : along;
         const scale = 1.55 + hash2(t, side, 55 + row) * 0.7 + row * 0.35;
-        addMountain('montanha', x, z, scale);
+        // Rodízio de formatos: vizinhas não saem iguais
+        const ring = row === 0 ? RING_FRONT : RING_BACK;
+        const step = Math.round((t + 900) / 62);
+        addMountain(ring[(step * 3 + side + row * 2) % ring.length], x, z, scale);
+      }
+      // Pedras soltas no pé do anel da frente
+      const step = Math.round((t + 900) / 62);
+      if ((step + side) % 2 === 0) {
+        const out = 742 + hash2(t, side, 57) * 16;
+        const along = t + (hash2(t, side, 58) - 0.5) * 40;
+        const x = side === 0 ? along : side === 1 ? along : side === 2 ? -out : out;
+        const z = side === 0 ? -out : side === 1 ? out : along;
+        addMountain('penedos', x, z, 1.2 + hash2(t, side, 59) * 0.9);
       }
     }
   }
