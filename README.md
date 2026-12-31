@@ -59,6 +59,9 @@ pinça (no Mundo e na vila), o ponto do chão entre os dois dedos fica parado so
 
 Rodam sozinhos em cada pull request e em cada envio para o `main` (workflow **Testes**):
 testes, lint, build e a geração do arquivo do Roblox sem publicar.
+Os testes também compilam todo o código Luau do arquivo com o compilador oficial
+(`scripts/check-luau.ts`), antes de juntar e de novo antes de publicar: um erro de sintaxe
+só apareceria no console do Roblox, com o jogo já no ar.
 O check que resume tudo é o `ci-ok`.
 
 ## Publicar no Roblox
