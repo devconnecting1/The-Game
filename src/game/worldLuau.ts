@@ -7,9 +7,10 @@ import { toRobloxGeometry } from './rbxlxBuilder';
 import type { RGB } from './sceneTypes';
 import {
   CITY_LABEL_HEIGHT,
+  cityTier,
   getWorldMap,
   PLACE_INFO,
-  PLACE_LABEL_HEIGHT,
+  placeLabelHeight,
   PLACE_SCALE,
   REGION_NAMES,
   WORLD_CAMERA_LIMIT,
@@ -23,7 +24,7 @@ import {
   type PropInstance,
   type WorldPart,
 } from './worldMapSpec';
-import { GATHER_RULES, maxGatherTeams } from './gathering';
+import { BOT_RULES, botPower, GATHER_RULES, maxGatherTeams } from './gathering';
 
 /** O mundo fica longe da vila, no eixo X, para um nunca aparecer no outro. */
 export const WORLD_ROBLOX_ORIGIN_X = 6000;
@@ -91,7 +92,8 @@ export function buildWorldDataLuau(): string {
 
   const places = map.places.map((p) => {
     const info = PLACE_INFO[p.kind];
-    return `\t\t{id=${lua(p.id)},kind=${lua(p.kind)},name=${lua(info.name)},about=${lua(info.description)},level=${p.level},x=${num(p.x, 1)},z=${num(p.z, 1)},yaw=${num(p.yaw, 3)},scale=${PLACE_SCALE[p.kind]},label=${PLACE_LABEL_HEIGHT[p.kind]},chunk=${lua(chunkKey(p.x, p.z))}},`;
+    const model = p.kind === 'bot' ? `model=${lua(`bot${cityTier(p.level)}`)},` : '';
+    return `\t\t{id=${lua(p.id)},kind=${lua(p.kind)},${model}name=${lua(p.name ?? info.name)},about=${lua(info.description)},level=${p.level},x=${num(p.x, 1)},z=${num(p.z, 1)},yaw=${num(p.yaw, 3)},scale=${PLACE_SCALE[p.kind]},label=${placeLabelHeight(p, 1)},chunk=${lua(chunkKey(p.x, p.z))}},`;
   });
 
   const ground = map.ground.map((p) => `\t\t${row(p)},`).join('\n');
@@ -118,6 +120,15 @@ return {
 		descanso = ${GATHER_RULES.restSeconds},
 		-- Equipes por nível do Castelo (posição = nível)
 		equipes = {${Array.from({ length: 25 }, (_, i) => maxGatherTeams(i + 1)).join(',')}},
+	},
+	ataque = {
+		-- Força de uma base Bot por nível (posição = nível)
+		forca = {${Array.from({ length: 25 }, (_, i) => botPower(i + 1)).join(',')}},
+		ouro = ${BOT_RULES.goldPerLevel},
+		comida = ${BOT_RULES.foodPerLevel},
+		base = ${BOT_RULES.battleBaseSeconds},
+		porNivelSegundos = ${BOT_RULES.battlePerLevelSeconds},
+		descanso = ${BOT_RULES.restSeconds},
 	},
 	regions = {${Object.entries(REGION_NAMES)
     .map(([id, name]) => `${id}=${lua(name)}`)
@@ -379,8 +390,9 @@ local function addBillboard(folder, place)
 	anchor.Parent = folder
 
 	local isCity = place.kind == "cidade"
+	local isBot = place.kind == "bot"
 	local board = Instance.new("BillboardGui")
-	board.Size = UDim2.fromOffset(isCity and 112 or 24, 22)
+	board.Size = UDim2.fromOffset(isCity and 112 or isBot and 60 or 24, 22)
 	board.AlwaysOnTop = true
 	board.MaxDistance = 900
 	board.LightInfluence = 0
@@ -388,7 +400,7 @@ local function addBillboard(folder, place)
 
 	local badge = Instance.new("TextLabel")
 	badge.Size = UDim2.fromOffset(22, 22)
-	badge.BackgroundColor3 = Color3.fromRGB(59, 49, 36)
+	badge.BackgroundColor3 = isBot and Color3.fromRGB(168, 50, 42) or Color3.fromRGB(59, 49, 36)
 	badge.BorderSizePixel = 0
 	badge.TextColor3 = Color3.fromRGB(251, 248, 239)
 	badge.Font = Enum.Font.GothamBlack
@@ -410,6 +422,18 @@ local function addBillboard(folder, place)
 		title.Text = "Seu reino"
 		title.Parent = board
 		Instance.new("UICorner", title).CornerRadius = UDim.new(0, 6)
+	elseif isBot then
+		local tag = Instance.new("TextLabel")
+		tag.Position = UDim2.fromOffset(26, 2)
+		tag.Size = UDim2.fromOffset(34, 18)
+		tag.BackgroundColor3 = Color3.fromRGB(94, 31, 26)
+		tag.BorderSizePixel = 0
+		tag.TextColor3 = Color3.fromRGB(255, 217, 210)
+		tag.Font = Enum.Font.GothamBlack
+		tag.TextSize = 11
+		tag.Text = "Bot"
+		tag.Parent = board
+		Instance.new("UICorner", tag).CornerRadius = UDim.new(0, 6)
 	end
 end
 
@@ -438,7 +462,7 @@ local function loadChunk(key)
 	end
 	for _, index in ipairs(placesByChunk[key] or {}) do
 		local place = DATA.places[index]
-		local modelKey = place.kind
+		local modelKey = place.model or place.kind
 		if modelKey == "cidade" then
 			builtTier = cityTier()
 			modelKey = "cidade" .. builtTier
@@ -724,8 +748,9 @@ local function clockText(seconds)
 end
 
 local function phaseText(march, time)
-	if time < march.arriveAt then return "Indo" end
-	if time < march.leaveAt then return "Coletando" end
+	local attack = march.kind == "bot"
+	if time < march.arriveAt then return attack and "Marchando" or "Indo" end
+	if time < march.leaveAt then return attack and "Atacando" or "Coletando" end
 	return "Voltando"
 end
 
@@ -736,30 +761,51 @@ local function marchAt(placeId)
 	return nil
 end
 
+-- Força, saque e tempo de uma base Bot (os mesmos números que o servidor usa)
+local function attackText(place)
+	local rules, travel = DATA.ataque, DATA.coleta
+	local way = math.floor(travel.viagemBase + math.sqrt(place.x * place.x + place.z * place.z) / travel.velocidade + 0.5)
+	local total = way * 2 + rules.base + place.level * rules.porNivelSegundos
+	return string.format("Força deles %d · sua %d\nSaque: %d Ouro e %d Comida · %s",
+		rules.forca[place.level], player:GetAttribute("ForcaTropas") or 0,
+		rules.ouro * place.level, rules.comida * place.level, clockText(total))
+end
+
 local function refreshCard()
 	local place = selectedPlace
-	if not card.Visible or not place or not DATA.coleta.porNivel[place.kind] then
+	local isBot = place ~= nil and place.kind == "bot"
+	if not card.Visible or not place or not (isBot or DATA.coleta.porNivel[place.kind]) then
 		gatherBtn.Visible = false
 		card.Size = UDim2.fromOffset(234, 118)
 		return
 	end
 	card.Size = UDim2.fromOffset(234, 166)
 	gatherBtn.Visible = true
+	if isBot then cardAbout.Text = attackText(place) end
 	local time = Workspace:GetServerTimeNow()
 	local march = marchAt(place.id)
 	local rest = (coleta.rest[place.id] or 0) - time
 	local blocked = nil
+	local armyOut = false
+	for _, other in ipairs(coleta.marches) do
+		if other.kind == "bot" then armyOut = true end
+	end
 	if march then
 		blocked = phaseText(march, time) .. ": volta em " .. clockText(march.returnAt - time)
 	elseif rest > 0 then
-		blocked = "Se recuperando: " .. clockText(rest)
+		blocked = (isBot and "Se recompondo: " or "Se recuperando: ") .. clockText(rest)
+	elseif isBot and armyOut then
+		blocked = "Exército em outro ataque"
 	elseif #coleta.marches >= teamLimit() then
 		blocked = "Todas as equipes estão fora"
+	elseif isBot and (player:GetAttribute("ForcaTropas") or 0) < DATA.ataque.forca[place.level] then
+		blocked = "Treine mais tropas"
 	end
-	gatherBtn.Text = blocked or "Enviar equipe"
+	gatherBtn.Text = blocked or (isBot and "Atacar" or "Enviar equipe")
 	gatherBtn.Active = blocked == nil
 	gatherBtn.AutoButtonColor = blocked == nil
-	gatherBtn.BackgroundColor3 = blocked and Color3.fromRGB(216, 210, 194) or Color3.fromRGB(143, 191, 79)
+	local ready = isBot and Color3.fromRGB(216, 87, 74) or Color3.fromRGB(143, 191, 79)
+	gatherBtn.BackgroundColor3 = blocked and Color3.fromRGB(216, 210, 194) or ready
 	gatherBtn.TextColor3 = blocked and Color3.fromRGB(107, 99, 84) or Color3.fromRGB(34, 48, 26)
 end
 
@@ -773,7 +819,7 @@ end)
 local teams = {}
 local teamsRoot = nil
 
-local function createTeam(place)
+local function createTeam(place, kind)
 	if not teamsRoot then
 		teamsRoot = Instance.new("Model")
 		teamsRoot.Name = "Equipes"
@@ -781,10 +827,11 @@ local function createTeam(place)
 		makeOutline(teamsRoot)
 	end
 	local dir = Vector3.new(place.x, 0, place.z).Unit
-	local team = { from = dir * 13, to = Vector3.new(place.x, 0, place.z) - dir * 9, dir = dir }
+	-- Na base Bot o exército para antes das muralhas
+	local team = { from = dir * 13, to = Vector3.new(place.x, 0, place.z) - dir * (kind == "bot" and 20 or 9), dir = dir }
 	team.folder = Instance.new("Folder")
 	team.folder.Parent = teamsRoot
-	team.model = spawnModel("equipe", 0, 0, 0, 1.5, team.folder)
+	team.model = spawnModel(kind == "bot" and "tropa" or "equipe", 0, 0, 0, 1.5, team.folder)
 	local length = (team.to - team.from).Magnitude
 	for along = 3, length, 7 do
 		local dash = Instance.new("Part")
@@ -837,7 +884,7 @@ local function stepTeams()
 			active[key] = true
 			local team = teams[key]
 			if not team then
-				team = createTeam(place)
+				team = createTeam(place, march.kind)
 				teams[key] = team
 			end
 			local phase = phaseText(march, time)
@@ -1024,6 +1071,8 @@ local function selectAt(screenPos)
 	local per = DATA.coleta.porNivel[best.kind]
 	if isCity then
 		cardAbout.Text = best.about
+	elseif best.kind == "bot" then
+		cardAbout.Text = attackText(best)
 	elseif per then
 		local rules = DATA.coleta
 		local travel = math.floor(rules.viagemBase + math.sqrt(best.x * best.x + best.z * best.z) / rules.velocidade + 0.5)
@@ -1031,7 +1080,7 @@ local function selectAt(screenPos)
 		cardAbout.Text = string.format("%s Carga de %d %s · %d:%02d.", best.about, per * best.level,
 			best.kind == "roca" and "Comida" or "Ouro", math.floor(total / 60), total % 60)
 	else
-		cardAbout.Text = best.about .. " Ataque chega na próxima etapa."
+		cardAbout.Text = best.about .. " Aqui ainda não dá para atacar."
 	end
 	selectedPlace = best
 	card.Visible = true
@@ -1039,9 +1088,55 @@ local function selectAt(screenPos)
 end
 
 local pointers = {}
+local pointerOrder = {}
 local pointerCount = 0
 local multiTouch = false
-local lastPinch = 1
+
+-- Ponto do chão (em coordenadas do Mundo) sob um ponto da tela
+local function groundAt(cam, screen)
+	local ray = cam:ScreenPointToRay(screen.X, screen.Y)
+	if ray.Direction.Y > -0.05 then return nil end
+	return ray.Origin + ray.Direction * ((ORIGIN.Y - ray.Origin.Y) / ray.Direction.Y) - ORIGIN
+end
+
+-- A câmera vai direto ao destino durante o gesto, sem suavizar
+local function placeCamera(cam)
+	target, dist = goal, goalDist
+	local look = ORIGIN + target
+	cam.CFrame = CFrame.lookAt(look + Vector3.new(0, math.cos(PITCH_FROM_VERTICAL) * dist, math.sin(PITCH_FROM_VERTICAL) * dist), look)
+end
+
+-- Dois dedos: o ponto do chão entre eles fica parado sob os dedos, sem saltar nem sair das bordas
+local function pinch(cam, prevA, prevB, curA, curB)
+	placeCamera(cam)
+	local anchor = groundAt(cam, (prevA + prevB) / 2)
+	if not anchor then return end
+	local before, after = (prevA - prevB).Magnitude, (curA - curB).Magnitude
+	local factor = (before > 20 and after > 20) and math.clamp(before / after, 0.75, 1.33) or 1
+	local newDist = math.clamp(goalDist * factor, MIN_DIST, MAX_DIST)
+	local k = newDist / goalDist
+	goalDist = newDist
+	goal = clampGoal(anchor.X + (goal.X - anchor.X) * k, anchor.Z + (goal.Z - anchor.Z) * k)
+	placeCamera(cam)
+	local under = groundAt(cam, (curA + curB) / 2)
+	if under then
+		goal = clampGoal(goal.X + anchor.X - under.X, goal.Z + anchor.Z - under.Z)
+		placeCamera(cam)
+	end
+end
+
+local function forgetPointer(key)
+	if not pointers[key] then return false end
+	pointers[key] = nil
+	local index = table.find(pointerOrder, key)
+	if index then table.remove(pointerOrder, index) end
+	pointerCount -= 1
+	if pointerCount <= 0 then
+		pointerCount = 0
+		multiTouch = false
+	end
+	return true
+end
 
 local function isPointer(input)
 	return input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch
@@ -1055,8 +1150,18 @@ end
 
 UserInputService.InputBegan:Connect(function(input, processed)
 	if not isOpen or processed or not isPointer(input) then return end
+	-- Dedo que sumiu sem avisar (gesto do sistema) não pode ficar preso
+	for i = #pointerOrder, 1, -1 do
+		local key = pointerOrder[i]
+		if typeof(key) == "Instance" and (key.UserInputState == Enum.UserInputState.End or key.UserInputState == Enum.UserInputState.Cancel) then
+			forgetPointer(key)
+		end
+	end
 	local position = Vector2.new(input.Position.X, input.Position.Y)
-	pointers[pointerKey(input)] = { start = position, last = position, moved = false }
+	local key = pointerKey(input)
+	forgetPointer(key)
+	pointers[key] = { start = position, last = position, moved = false }
+	table.insert(pointerOrder, key)
 	pointerCount += 1
 	if pointerCount > 1 then multiTouch = true end
 end)
@@ -1072,11 +1177,20 @@ UserInputService.InputChanged:Connect(function(input, processed)
 	local state = pointers[pointerKey(input)]
 	if not state then return end
 	local position = Vector2.new(input.Position.X, input.Position.Y)
-	local delta = position - state.last
+	local previous = state.last
+	local delta = position - previous
 	state.last = position
 	if (position - state.start).Magnitude > 8 then state.moved = true end
 	local cam = Workspace.CurrentCamera
-	if not state.moved or multiTouch or not cam then return end
+	if not cam then return end
+	if pointerCount >= 2 then
+		local a, b = pointers[pointerOrder[1]], pointers[pointerOrder[2]]
+		if a and b and (state == a or state == b) then
+			pinch(cam, state == a and previous or a.last, state == b and previous or b.last, a.last, b.last)
+		end
+		return
+	end
+	if not state.moved then return end
 	-- Arraste 1 para 1 com o chão, em qualquer tamanho de tela
 	local perPixel = 2 * dist * math.tan(math.rad(FOV) / 2) / math.max(1, cam.ViewportSize.Y)
 	goal = clampGoal(goal.X - delta.X * perPixel, goal.Z - delta.Y * perPixel / math.cos(PITCH_FROM_VERTICAL))
@@ -1086,25 +1200,9 @@ UserInputService.InputEnded:Connect(function(input)
 	if not isPointer(input) then return end
 	local state = pointers[pointerKey(input)]
 	if not state then return end
-	pointers[pointerKey(input)] = nil
-	pointerCount -= 1
 	local wasMulti = multiTouch
-	if pointerCount <= 0 then
-		pointerCount = 0
-		multiTouch = false
-	end
+	forgetPointer(pointerKey(input))
 	if isOpen and not wasMulti and not state.moved then selectAt(state.start) end
-end)
-
-UserInputService.TouchPinch:Connect(function(_, scale, _, state, processed)
-	if not isOpen or processed then return end
-	if state == Enum.UserInputState.Begin then
-		lastPinch = scale or 1
-	elseif state == Enum.UserInputState.Change then
-		local current = scale or 1
-		goalDist = math.clamp(goalDist - (current - lastPinch) * 160, MIN_DIST, MAX_DIST)
-		lastPinch = current
-	end
 end)
 `;
 }

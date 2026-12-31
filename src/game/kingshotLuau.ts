@@ -509,6 +509,11 @@ local function sendPlayerState(player)
 	SyncStateRE:FireClient(player, pState.plots, pState.troops, pState.wallTier, getPlayerMaxBuilders(pState))
 	-- O Script da coleta lê o nível do Castelo por aqui
 	player:SetAttribute("CasteloNivel", (pState.plots.centro and pState.plots.centro.level) or 1)
+	-- Força das tropas para os ataques do Mundo (o Script KingshotColeta confere)
+	local troops = pState.troops or {}
+	player:SetAttribute("ForcaTropas", (troops.archer or 0) * TROOP_STATS.archer.power
+		+ (troops.shield or 0) * TROOP_STATS.shield.power
+		+ (troops.knight or 0) * TROOP_STATS.knight.power)
 end
 
 local function markPlayerDirty(player)
@@ -1769,6 +1774,8 @@ do
 		pcall(function() starterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Health, false) end)
 		pcall(function() starterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false) end)
 		pcall(function() starterGui:SetCoreGuiEnabled(Enum.CoreGuiType.EmotesMenu, false) end)
+		-- Sem avatar, o "Self View" do chat de voz vira um quadrado vazio boiando na tela
+		pcall(function() starterGui:SetCoreGuiEnabled(Enum.CoreGuiType.SelfView, false) end)
 		for _ = 1, 40 do
 			local okReset = pcall(function()
 				starterGui:SetCore("ResetButtonCallback", false)
@@ -2066,6 +2073,8 @@ do
 		pcall(function() starterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Health, false) end)
 		pcall(function() starterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false) end)
 		pcall(function() starterGui:SetCoreGuiEnabled(Enum.CoreGuiType.EmotesMenu, false) end)
+		-- Sem avatar, o "Self View" do chat de voz vira um quadrado vazio boiando na tela
+		pcall(function() starterGui:SetCoreGuiEnabled(Enum.CoreGuiType.SelfView, false) end)
 		for _ = 1, 40 do
 			local okReset = pcall(function()
 				starterGui:SetCore("ResetButtonCallback", false)
@@ -2287,6 +2296,41 @@ do
 	freeCamApi.zoom = function(zoomInAmount)
 		cancelModalReturn()
 		goalDist = math.clamp(goalDist - zoomInAmount, FREE_CAM_MIN_DIST, FREE_CAM_MAX_DIST)
+	end
+
+	-- Dois dedos: o ponto do chão entre eles fica parado sob os dedos, sem saltar
+	freeCamApi.pinch = function(prevA, prevB, curA, curB)
+		local cam = Workspace.CurrentCamera
+		if not cam or isModalFocused then return end
+		cancelModalReturn()
+		-- A câmera vai direto ao destino, sem suavizar, para o ponto sob os dedos ser o certo
+		local function place()
+			freeTarget, freeYaw, freePolar, freeDist = goalFreeTarget, goalYaw, goalPolar, goalDist
+			curTarget = freeTarget
+			curPos = computeFreePos(freeTarget, freeYaw, freePolar, freeDist)
+			cam.CFrame = CFrame.lookAt(curPos, curTarget)
+		end
+		local function ground(screen)
+			local ray = cam:ScreenPointToRay(screen.X, screen.Y)
+			if ray.Direction.Y > -0.05 then return nil end
+			return ray.Origin + ray.Direction * ((CAM_TARGET_Y - ray.Origin.Y) / ray.Direction.Y)
+		end
+		place()
+		local anchor = ground((prevA + prevB) / 2)
+		if not anchor then return end
+		local before, after = (prevA - prevB).Magnitude, (curA - curB).Magnitude
+		local factor = (before > 20 and after > 20) and math.clamp(before / after, 0.75, 1.33) or 1
+		local newDist = math.clamp(goalDist * factor, FREE_CAM_MIN_DIST, FREE_CAM_MAX_DIST)
+		local k = newDist / goalDist
+		goalDist = newDist
+		goalFreeTarget = clampTarget(anchor.X + (goalFreeTarget.X - anchor.X) * k, anchor.Z + (goalFreeTarget.Z - anchor.Z) * k)
+		place()
+		local under = ground((curA + curB) / 2)
+		if under then
+			goalFreeTarget = clampTarget(goalFreeTarget.X + anchor.X - under.X, goalFreeTarget.Z + anchor.Z - under.Z)
+			place()
+		end
+		currentZone = getZoneFromTarget(goalFreeTarget.X, goalFreeTarget.Z)
 	end
 
 	freeCamApi.focusZone = function(zone)
@@ -3766,13 +3810,39 @@ do
 	local isOrbiting = false
 	local lastX = 0
 	local lastY = 0
-	local lastPinchScale = 1
 	local FREE_CAM_ZOOM_STEP = 14
+	-- Cada dedo é seguido pelo seu InputObject: misturar a posição de um com a do outro
+	-- fazia a câmera saltar para o outro lado
+	local fingers = {}
+
+	local function liveFingers()
+		for i = #fingers, 1, -1 do
+			local state = fingers[i].input.UserInputState
+			if state == Enum.UserInputState.End or state == Enum.UserInputState.Cancel then
+				table.remove(fingers, i)
+			end
+		end
+		return fingers
+	end
+
+	local function findFinger(input)
+		for i, finger in ipairs(fingers) do
+			if finger.input == input then return finger, i end
+		end
+		return nil
+	end
 
 	UserInputService.InputBegan:Connect(function(input, gameProcessed)
 		if gameProcessed or modalBg.Visible or player:GetAttribute("NoMundo") then return end
-		if input.UserInputType == Enum.UserInputType.MouseButton1
-			or input.UserInputType == Enum.UserInputType.Touch then
+		if input.UserInputType == Enum.UserInputType.Touch then
+			liveFingers()
+			table.insert(fingers, { input = input, last = Vector2.new(input.Position.X, input.Position.Y) })
+			if #fingers == 1 then
+				dragMovedPx = 0
+			else
+				dragMovedPx += 100 -- gesto de dois dedos nunca conta como toque num terreno
+			end
+		elseif input.UserInputType == Enum.UserInputType.MouseButton1 then
 			isPanning = true
 			lastX = input.Position.X
 			lastY = input.Position.Y
@@ -3793,9 +3863,27 @@ do
 			end
 			return
 		end
+		if input.UserInputType == Enum.UserInputType.Touch then
+			local finger, index = findFinger(input)
+			if not finger then return end
+			local previous = finger.last
+			local position = Vector2.new(input.Position.X, input.Position.Y)
+			finger.last = position
+			if #liveFingers() >= 2 then
+				if index > 2 then return end
+				local a, b = fingers[1], fingers[2]
+				freeCamApi.pinch(a == finger and previous or a.last, b == finger and previous or b.last, a.last, b.last)
+			else
+				local delta = position - previous
+				dragMovedPx += math.abs(delta.X) + math.abs(delta.Y)
+				if dragMovedPx > 6 then
+					freeCamApi.pan(delta.X, delta.Y)
+				end
+			end
+			return
+		end
 		if not isPanning and not isOrbiting then return end
-		if input.UserInputType == Enum.UserInputType.MouseMovement
-			or input.UserInputType == Enum.UserInputType.Touch then
+		if input.UserInputType == Enum.UserInputType.MouseMovement then
 			local dx = input.Position.X - lastX
 			local dy = input.Position.Y - lastY
 			lastX = input.Position.X
@@ -3812,23 +3900,14 @@ do
 	end)
 
 	UserInputService.InputEnded:Connect(function(input)
-		if input.UserInputType == Enum.UserInputType.MouseButton1
-			or input.UserInputType == Enum.UserInputType.Touch then
+		if input.UserInputType == Enum.UserInputType.Touch then
+			local _, index = findFinger(input)
+			if index then table.remove(fingers, index) end
+		elseif input.UserInputType == Enum.UserInputType.MouseButton1 then
 			isPanning = false
 		elseif input.UserInputType == Enum.UserInputType.MouseButton2
 			or input.UserInputType == Enum.UserInputType.MouseButton3 then
 			isOrbiting = false
-		end
-	end)
-
-	UserInputService.TouchPinch:Connect(function(_, scale, _, state, gameProcessed)
-		if gameProcessed or modalBg.Visible or player:GetAttribute("NoMundo") then return end
-		if state == Enum.UserInputState.Begin then
-			lastPinchScale = scale or 1
-		elseif state == Enum.UserInputState.Change then
-			local cur = scale or 1
-			freeCamApi.zoom((cur - lastPinchScale) * 140)
-			lastPinchScale = cur
 		end
 	end)
 end
@@ -4862,6 +4941,25 @@ local tropasBtn = makeActionBtn("Tropas", Color3.fromRGB(214, 201, 165), Color3.
 
 -- Dynamically dock the resource bar right next to Roblox's official topbar buttons
 -- and align Tropas cleanly at the far top-right corner across PC, Tablet & Mobile.
+-- Uma ScreenGui invisível ocupa só a faixa livre do topo (fora dos botões do Roblox e do
+-- recorte da câmera do celular): medir por ela evita a barra entrar atrás dos botões
+local topbarFree = Instance.new("Frame")
+do
+	local ok = pcall(function()
+		local probeGui = Instance.new("ScreenGui")
+		probeGui.Name = "KingshotAreaLivre"
+		probeGui.ResetOnSpawn = false
+		probeGui.ScreenInsets = Enum.ScreenInsets.TopbarSafeInsets
+		topbarFree.Size = UDim2.fromScale(1, 1)
+		topbarFree.BackgroundTransparency = 1
+		topbarFree.Parent = probeGui
+		probeGui.Parent = player:WaitForChild("PlayerGui")
+	end)
+	if not ok then
+		logWarn("TopbarSafeInsets indisponível: usando TopbarInset")
+	end
+end
+
 local visitBannerRef = nil
 local function layoutTopHud()
 	local camObj = Workspace.CurrentCamera
@@ -4895,6 +4993,16 @@ local function layoutTopHud()
 		rightSafe = math.max(12, math.floor(vpW - insetRect.Max.X) + 8)
 	end
 
+	-- A faixa livre medida na mesma tela do HUD manda; o cálculo acima fica de reserva
+	if topbarFree.AbsoluteSize.X > 200 then
+		local left = topbarFree.AbsolutePosition.X - gui.AbsolutePosition.X
+		local right = left + topbarFree.AbsoluteSize.X
+		local screenW = gui.AbsoluteSize.X > 0 and gui.AbsoluteSize.X or vpW
+		leftOccupied = math.max(0, left)
+		rightSafe = math.max(12, math.floor(screenW - right) + 8)
+		vpW = screenW
+	end
+
 	local pillH = math.clamp(math.floor(topH - 14), 40, 48)
 	local barX = math.floor(leftOccupied + 8)
 	local barY = math.max(6, math.floor(topH - pillH - 2))
@@ -4918,6 +5026,9 @@ end
 
 layoutTopHud()
 task.defer(layoutTopHud)
+-- Os botões do Roblox mudam (voz, chat, girar o celular): a barra se ajusta junto
+topbarFree:GetPropertyChangedSignal("AbsolutePosition"):Connect(layoutTopHud)
+topbarFree:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutTopHud)
 do
 	local okTopSig, errTopSig = pcall(function()
 		GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(layoutTopHud)

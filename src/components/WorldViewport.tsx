@@ -15,6 +15,7 @@ import { advanceClockTime, getDayNightLighting } from '../game/dayNightCycle';
 import { debugWarn } from '../game/debugLog';
 import type { RGB, ScenePartSpec } from '../game/sceneTypes';
 import {
+  attackPlan,
   gatherPlan,
   isGatherKind,
   marchPhase,
@@ -25,14 +26,13 @@ import {
   type GatherSpot,
 } from '../game/gathering';
 import {
-  CITY_LABEL_HEIGHT,
   cityTier,
   getRegion,
   getWorldCoords,
   getWorldMap,
   PLACE_INFO,
-  PLACE_LABEL_HEIGHT,
   placeInstance,
+  placeLabelHeight,
   placePrefab,
   REGION_NAMES,
   WORLD_CAMERA_LIMIT,
@@ -45,6 +45,8 @@ import {
 interface WorldViewportProps {
   initialClockTime: number;
   cityLevel: number;
+  /** Força das tropas, para os ataques às bases Bot. */
+  armyPower: number;
   marches?: GatherMarch[];
   restingNodes?: Record<string, number>;
   nowMs: number;
@@ -67,7 +69,13 @@ function clockText(ms: number): string {
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
 }
 
-const PHASE_TEXT = { ida: 'Indo', coletando: 'Coletando', volta: 'Voltando' } as const;
+/** O que a equipe está fazendo, para a placa e para o botão. */
+function phaseText(march: GatherMarch, nowMs: number): string {
+  const phase = marchPhase(march, nowMs);
+  if (phase === 'volta') return 'Voltando';
+  if (march.kind === 'bot') return phase === 'ida' ? 'Marchando' : 'Atacando';
+  return phase === 'ida' ? 'Indo' : 'Coletando';
+}
 
 function srgb(rgb: RGB): THREE.Color {
   return new THREE.Color().setRGB(rgb[0], rgb[1], rgb[2], THREE.SRGBColorSpace);
@@ -128,6 +136,7 @@ function addEdgeMist(material: THREE.Material, mistColor: { value: THREE.Vector3
 export const WorldViewport: React.FC<WorldViewportProps> = ({
   initialClockTime,
   cityLevel,
+  armyPower,
   marches = [],
   restingNodes = {},
   nowMs,
@@ -208,6 +217,8 @@ export const WorldViewport: React.FC<WorldViewportProps> = ({
     controls.screenSpacePanning = false;
     controls.minDistance = CAMERA_MIN_DIST;
     controls.maxDistance = CAMERA_MAX_DIST;
+    // Zoom no ponto entre os dedos (ou sob o mouse), como no Roblox
+    controls.zoomToCursor = true;
     controls.mouseButtons = {
       LEFT: THREE.MOUSE.PAN,
       MIDDLE: THREE.MOUSE.DOLLY,
@@ -347,9 +358,19 @@ export const WorldViewport: React.FC<WorldViewportProps> = ({
         if (!team) {
           const dir = new THREE.Vector3(place.x, 0, place.z).normalize();
           const from = dir.clone().multiplyScalar(13);
-          const to = new THREE.Vector3(place.x, 0, place.z).addScaledVector(dir, -9);
+          // Na base Bot o exército para antes das muralhas
+          const to = new THREE.Vector3(place.x, 0, place.z).addScaledVector(
+            dir,
+            march.kind === 'bot' ? -20 : -9
+          );
           const meshList = buildMeshes(
-            placePrefab({ prefab: 'equipe', x: 0, z: 0, yaw: 0, scale: 1.5 })
+            placePrefab({
+              prefab: march.kind === 'bot' ? 'tropa' : 'equipe',
+              x: 0,
+              z: 0,
+              yaw: 0,
+              scale: 1.5,
+            })
           );
           const group = new THREE.Group();
           group.add(...meshList);
@@ -399,8 +420,8 @@ export const WorldViewport: React.FC<WorldViewportProps> = ({
       for (const place of map.places) {
         const el = labelsRef.current[place.id];
         if (!el) continue;
-        const height =
-          place.kind === 'cidade' ? CITY_LABEL_HEIGHT[tierRef.current - 1] : PLACE_LABEL_HEIGHT[place.kind];
+        // Qualquer nível da faixa dá a mesma altura
+        const height = placeLabelHeight(place, (tierRef.current - 1) * 5 || 1);
         projected.set(place.x, height, place.z).project(camera);
         const visible =
           projected.z < 1 && Math.abs(projected.x) < 1.05 && Math.abs(projected.y) < 1.05;
@@ -475,7 +496,8 @@ export const WorldViewport: React.FC<WorldViewportProps> = ({
       let bestDist = Infinity;
       for (const place of map.places) {
         const dist = Math.hypot(place.x - hit.x, place.z - hit.z);
-        if (dist < (place.kind === 'cidade' ? 24 : 15) && dist < bestDist) {
+        const reach = place.kind === 'cidade' || place.kind === 'bot' ? 24 : 15;
+        if (dist < reach && dist < bestDist) {
           best = place;
           bestDist = dist;
         }
@@ -566,7 +588,7 @@ export const WorldViewport: React.FC<WorldViewportProps> = ({
     const march = marches.find((m) => m.placeId === place.id);
     const rest = (restingNodes[place.id] ?? 0) - nowMs;
     const blocked = march
-      ? `${PHASE_TEXT[marchPhase(march, nowMs)]}: volta em ${clockText(march.returnAt - nowMs)}`
+      ? `${phaseText(march, nowMs)}: volta em ${clockText(march.returnAt - nowMs)}`
       : rest > 0
         ? `Se recuperando: ${clockText(rest)}`
         : marches.length >= teamTotal
@@ -585,6 +607,44 @@ export const WorldViewport: React.FC<WorldViewportProps> = ({
           className="mt-1.5 w-full min-h-[36px] rounded-[8px] border-[2px] border-[#3d3428] bg-[#8fbf4f] text-[#22301a] text-[12px] font-black cursor-pointer disabled:cursor-default disabled:bg-[#d8d2c2] disabled:text-[#6b6354] tabular-nums"
         >
           {blocked ?? 'Enviar equipe'}
+        </button>
+      </div>
+    );
+  };
+
+  const renderAttack = (place: WorldPlace) => {
+    const plan = attackPlan(place.level, place.x, place.z);
+    const march = marches.find((m) => m.placeId === place.id);
+    const rest = (restingNodes[place.id] ?? 0) - nowMs;
+    const weak = armyPower < plan.power;
+    const blocked = march
+      ? `${phaseText(march, nowMs)}: volta em ${clockText(march.returnAt - nowMs)}`
+      : rest > 0
+        ? `Se recompondo: ${clockText(rest)}`
+        : marches.some((m) => m.kind === 'bot')
+          ? 'Exército em outro ataque'
+          : marches.length >= teamTotal
+            ? 'Todas as equipes estão fora'
+            : weak
+              ? 'Treine mais tropas'
+              : null;
+    return (
+      <div className="mt-1">
+        <p className="tabular-nums">
+          Força deles {plan.power} ·{' '}
+          <span className={weak ? 'text-[#a8322a]' : 'text-[#3f6b1f]'}>sua {armyPower}</span>
+        </p>
+        <p className="text-[#7e5410]">
+          Saque: {plan.gold} Ouro e {plan.food} Comida · {clockText(plan.totalSeconds * 1000)}
+        </p>
+        <button
+          type="button"
+          data-testid="world-attack-btn"
+          disabled={blocked !== null}
+          onClick={() => onGather(place)}
+          className="mt-1.5 w-full min-h-[36px] rounded-[8px] border-[2px] border-[#3d3428] bg-[#d8574a] text-[#2a0d0a] text-[12px] font-black cursor-pointer disabled:cursor-default disabled:bg-[#d8d2c2] disabled:text-[#6b6354] tabular-nums"
+        >
+          {blocked ?? 'Atacar'}
         </button>
       </div>
     );
@@ -609,13 +669,17 @@ export const WorldViewport: React.FC<WorldViewportProps> = ({
               labelsRef.current[place.id] = el;
             }}
             onClick={() => setSelected(place)}
-            aria-label={`${PLACE_INFO[place.kind].name}, nível ${place.kind === 'cidade' ? cityLevel : place.level}`}
+            aria-label={`${place.name ?? PLACE_INFO[place.kind].name}, nível ${place.kind === 'cidade' ? cityLevel : place.level}`}
             style={{ display: 'none' }}
             className="absolute left-0 top-0 items-center gap-1 pointer-events-auto cursor-pointer"
           >
             <span
               className={`min-w-[20px] h-[20px] px-1 rounded-full border-[1.5px] border-[#e4d9be] text-[#fbf8ef] text-[11px] font-black tabular-nums flex items-center justify-center ${
-                (restingNodes[place.id] ?? 0) > nowMs ? 'bg-[#8a8578]/90' : 'bg-[#3b3124]/92'
+                (restingNodes[place.id] ?? 0) > nowMs
+                  ? 'bg-[#8a8578]/90'
+                  : place.kind === 'bot'
+                    ? 'bg-[#a8322a]'
+                    : 'bg-[#3b3124]/92'
               }`}
             >
               {place.kind === 'cidade' ? cityLevel : place.level}
@@ -627,13 +691,18 @@ export const WorldViewport: React.FC<WorldViewportProps> = ({
                     key={march.startedAt}
                     className="px-1.5 py-0.5 rounded-md bg-[#2f63b8]/95 text-white text-[10px] font-black tabular-nums whitespace-nowrap"
                   >
-                    {PHASE_TEXT[marchPhase(march, nowMs)]} {clockText(march.returnAt - nowMs)}
+                    {phaseText(march, nowMs)} {clockText(march.returnAt - nowMs)}
                   </span>
                 )
             )}
             {place.kind === 'cidade' && (
               <span className="px-2 py-0.5 rounded-md bg-[#2b3c50]/92 text-[#c9f0a8] text-[11px] font-black whitespace-nowrap">
                 Seu reino
+              </span>
+            )}
+            {place.kind === 'bot' && (
+              <span className="px-1.5 py-0.5 rounded-md bg-[#5e1f1a]/92 text-[#ffd9d2] text-[10px] font-black whitespace-nowrap">
+                Bot
               </span>
             )}
           </button>
@@ -646,7 +715,7 @@ export const WorldViewport: React.FC<WorldViewportProps> = ({
           className="absolute top-[64px] right-3 z-30 w-[220px] rounded-[11px] bg-[#f2ede0]/97 border-[2px] border-[#3d3428] text-[#3a3124] shadow-xl overflow-hidden"
         >
           <header className="flex items-center justify-between gap-2 px-3 py-1.5 bg-[#b4a688]">
-            <span className="text-[12px] font-black truncate">{info.name}</span>
+            <span className="text-[12px] font-black truncate">{selected.name ?? info.name}</span>
             <button
               type="button"
               onClick={() => setSelected(null)}
@@ -661,11 +730,13 @@ export const WorldViewport: React.FC<WorldViewportProps> = ({
               Nível {selected.kind === 'cidade' ? cityLevel : selected.level} · X:{coords.x} Y:{coords.y}
             </p>
             <p>{info.description}</p>
-            {isGatherKind(selected.kind)
-              ? renderGather(selected, selected.kind)
-              : selected.kind !== 'cidade' && (
-                  <p className="mt-1 text-[#7e5410]">Ataque chega na próxima etapa.</p>
-                )}
+            {isGatherKind(selected.kind) ? (
+              renderGather(selected, selected.kind)
+            ) : selected.kind === 'bot' ? (
+              renderAttack(selected)
+            ) : selected.kind === 'cidade' ? null : (
+              <p className="mt-1 text-[#7e5410]">Aqui ainda não dá para atacar.</p>
+            )}
           </div>
         </aside>
       )}
