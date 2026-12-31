@@ -1,3 +1,4 @@
+/* eslint-disable react-refresh/only-export-components -- o Mapa do Mundo reusa o desenho (toon e contorno) */
 import React, { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -307,7 +308,7 @@ function createWedgeGeometry(): THREE.BufferGeometry {
 
 type ShapeGeometries = Record<'box' | 'wedge' | 'cylinder' | 'ball', THREE.BufferGeometry>;
 
-function createShapeGeometries(): ShapeGeometries {
+export function createShapeGeometries(): ShapeGeometries {
   return {
     box: new THREE.BoxGeometry(1, 1, 1),
     wedge: createWedgeGeometry(),
@@ -317,7 +318,7 @@ function createShapeGeometries(): ShapeGeometries {
 }
 
 /** Três degraus de luz: é o que dá o sombreado chapado de desenho. */
-function createToonRamp(): THREE.DataTexture {
+export function createToonRamp(): THREE.DataTexture {
   const tex = new THREE.DataTexture(new Uint8Array([180, 222, 255]), 3, 1, THREE.RedFormat);
   tex.minFilter = THREE.NearestFilter;
   tex.magFilter = THREE.NearestFilter;
@@ -325,10 +326,10 @@ function createToonRamp(): THREE.DataTexture {
   return tex;
 }
 
-const INK_COLOR = 0x35271f;
-const TOON_SUN = 0.9;
+export const INK_COLOR = 0x35271f;
+export const TOON_SUN = 0.9;
 const WEB_CLOUD_SOFTNESS = 0.45;
-const TOON_FILL = 1.55;
+export const TOON_FILL = 1.55;
 
 /** Espessura do traço em studs; 0 = peça sem contorno (detalhe miúdo ou chão). */
 function inkThickness(p: ScenePartSpec): number {
@@ -341,7 +342,7 @@ function inkThickness(p: ScenePartSpec): number {
 }
 
 /** Contorno por casco invertido: a mesma peça um pouco maior, vista só por trás. */
-function buildInkOutline(
+export function buildInkOutline(
   geo: THREE.BufferGeometry,
   mat: THREE.Material,
   parts: ScenePartSpec[]
@@ -353,7 +354,7 @@ function buildInkOutline(
   return buildInstancedBucket(geo, mat, grown, false, false);
 }
 
-function buildInstancedBucket(
+export function buildInstancedBucket(
   geo: THREE.BufferGeometry,
   mat: THREE.Material,
   parts: ScenePartSpec[],

@@ -12,6 +12,31 @@ App web que mostra o reino em 3D e gera o lugar do Roblox (`.rbxlx`).
   mais viva e menos névoa (o Roblox não aceita shader próprio).
 - **Vila:** caminhos curvos de terra em dois anéis em volta do castelo.
 
+## Mapa do Mundo
+
+O botão **Mundo** (canto de baixo, à direita) sai do Castelo para um mapa grande, visto de
+cima: arraste para andar, aproxime com pinça ou roda do mouse e toque num lugar para ver
+nome, nível e coordenadas. **Castelo** volta para a vila e **Meu reino** centraliza.
+
+- **Tamanho:** 1600 × 1600 studs, cinco regiões (Campos Gerais, Serra da Pedra Alta, Mata
+  das Araucárias, Cerrado do Ipê e Chapada Seca), ruínas, roças, garimpos, acampamentos e
+  criaturas (anta, queixada, lobo-guará e onça-pintada) com nível.
+- **Dados:** `src/game/worldMapSpec.ts` vale para a web e o Roblox e sempre gera o mesmo
+  mapa. A web está em `src/components/WorldViewport.tsx`; o Roblox, em
+  `src/game/worldLuau.ts` (scripts `KingshotMundo` e `KingshotMundoDados`).
+- **Desempenho:** no Roblox as peças são criadas só no aparelho do jogador, em blocos de
+  128 studs perto da câmera; na web o mapa é desenhado em grupos instanciados.
+- **Seu reino:** cinco versões, uma a cada 5 níveis do Castelo (casa de palha, casarão,
+  fortaleza, cidadela e palácio), sem torres nos cantos.
+- **Borda:** neblina fecha o mapa e a câmera tem limite, então não dá para ver o vazio em volta.
+- **Dia e noite:** o mesmo ciclo da vila; de noite as janelas do seu reino acendem.
+- **Coleta:** toque numa roça (Comida) ou num garimpo (Ouro) e envie uma equipe. A carroça
+  vai, trabalha e volta; a carga entra no reino, mesmo se você sair do jogo nesse meio tempo.
+  São 1 equipe (Castelo 1 a 4), 2 (5 a 14) ou 3 (15 em diante), e o lugar descansa 5 minutos
+  depois. Regras em `src/game/gathering.ts`; no Roblox, o Script `KingshotColeta` (DataStore
+  `KingshotColeta_v1`) decide os tempos e entrega a carga.
+- **Ainda não faz:** atacar criaturas e ver outros jogadores.
+
 ## Testes
 
 Rodam sozinhos em cada pull request e em cada envio para o `main` (workflow **Testes**):
