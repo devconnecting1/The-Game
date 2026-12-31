@@ -1532,14 +1532,14 @@ local INITIAL_CLOCK_TIME = 13.4
 local HOURS_PER_SECOND = 24 / DAY_NIGHT_CYCLE_SECONDS
 
 local SKY_KEYS = {
-	{ h = 0.0,  br = 0.72, amb = Color3.fromRGB(44, 58, 86),    outAmb = Color3.fromRGB(64, 84, 122),   atm = Color3.fromRGB(28, 40, 68),    decay = Color3.fromRGB(16, 24, 46),   dens = 0.22, env = 0.42, spec = 0.22, soft = 0.56, exp = 0.05,  haze = 0.90, glare = 0.00, sr = 0.00, ccCon = 0.11, ccSat = 0.14, ccTint = Color3.fromRGB(224, 232, 248), topShift = Color3.fromRGB(162, 186, 224), botShift = Color3.fromRGB(48, 62, 92) },
-	{ h = 5.0,  br = 0.92, amb = Color3.fromRGB(70, 68, 94),    outAmb = Color3.fromRGB(96, 94, 124),   atm = Color3.fromRGB(86, 79, 112),   decay = Color3.fromRGB(52, 54, 84),   dens = 0.21, env = 0.52, spec = 0.25, soft = 0.48, exp = 0.02,  haze = 1.05, glare = 0.08, sr = 0.02, ccCon = 0.12, ccSat = 0.18,  ccTint = Color3.fromRGB(238, 228, 238), topShift = Color3.fromRGB(212, 178, 176), botShift = Color3.fromRGB(82, 86, 118) },
-	{ h = 6.4,  br = 1.92, amb = Color3.fromRGB(124, 114, 108), outAmb = Color3.fromRGB(156, 134, 116), atm = Color3.fromRGB(245, 184, 133), decay = Color3.fromRGB(190, 140, 112),dens = 0.18, env = 0.72, spec = 0.32, soft = 0.38, exp = -0.02, haze = 1.15, glare = 0.18, sr = 0.10, ccCon = 0.13, ccSat = 0.22,  ccTint = Color3.fromRGB(255, 242, 226), topShift = Color3.fromRGB(255, 214, 168), botShift = Color3.fromRGB(156, 152, 168) },
-	{ h = 9.0,  br = 2.32, amb = Color3.fromRGB(126, 148, 170), outAmb = Color3.fromRGB(148, 168, 186), atm = Color3.fromRGB(200, 228, 240), decay = Color3.fromRGB(142, 188, 224),dens = 0.15, env = 0.84, spec = 0.34, soft = 0.28, exp = -0.05, haze = 0.72, glare = 0.08, sr = 0.06, ccCon = 0.12, ccSat = 0.22,  ccTint = Color3.fromRGB(255, 251, 244), topShift = Color3.fromRGB(250, 240, 220), botShift = Color3.fromRGB(178, 198, 218) },
-	{ h = 13.4, br = 2.48, amb = Color3.fromRGB(126, 148, 170), outAmb = Color3.fromRGB(152, 172, 190), atm = Color3.fromRGB(200, 228, 240), decay = Color3.fromRGB(142, 188, 224),dens = 0.14, env = 0.88, spec = 0.32, soft = 0.26, exp = -0.06, haze = 0.65, glare = 0.06, sr = 0.05, ccCon = 0.12, ccSat = 0.22,  ccTint = Color3.fromRGB(255, 252, 246), topShift = Color3.fromRGB(252, 244, 224), botShift = Color3.fromRGB(182, 200, 220) },
-	{ h = 17.5, br = 1.98, amb = Color3.fromRGB(128, 104, 102), outAmb = Color3.fromRGB(158, 118, 102), atm = Color3.fromRGB(248, 158, 102), decay = Color3.fromRGB(168, 112, 108),dens = 0.19, env = 0.68, spec = 0.34, soft = 0.42, exp = -0.02, haze = 1.15, glare = 0.20, sr = 0.11, ccCon = 0.13, ccSat = 0.22,  ccTint = Color3.fromRGB(255, 236, 218), topShift = Color3.fromRGB(255, 198, 148), botShift = Color3.fromRGB(142, 128, 148) },
-	{ h = 19.2, br = 0.86, amb = Color3.fromRGB(58, 60, 88),    outAmb = Color3.fromRGB(78, 84, 118),   atm = Color3.fromRGB(79, 66, 99),    decay = Color3.fromRGB(36, 40, 68),   dens = 0.22, env = 0.46, spec = 0.24, soft = 0.52, exp = 0.03,  haze = 0.98, glare = 0.04, sr = 0.01, ccCon = 0.11, ccSat = 0.16,  ccTint = Color3.fromRGB(228, 226, 244), topShift = Color3.fromRGB(172, 168, 208), botShift = Color3.fromRGB(60, 68, 98) },
-	{ h = 24.0, br = 0.72, amb = Color3.fromRGB(44, 58, 86),    outAmb = Color3.fromRGB(64, 84, 122),   atm = Color3.fromRGB(28, 40, 68),    decay = Color3.fromRGB(16, 24, 46),   dens = 0.22, env = 0.42, spec = 0.22, soft = 0.56, exp = 0.05,  haze = 0.90, glare = 0.00, sr = 0.00, ccCon = 0.11, ccSat = 0.14, ccTint = Color3.fromRGB(224, 232, 248), topShift = Color3.fromRGB(162, 186, 224), botShift = Color3.fromRGB(48, 62, 92) },
+	{ h = 0.0,  br = 2.1, amb = Color3.fromRGB(134, 150, 200),    outAmb = Color3.fromRGB(166, 186, 236),   atm = Color3.fromRGB(112, 140, 198),    decay = Color3.fromRGB(72, 96, 154),   dens = 0.15, env = 0.5, spec = 0.22, soft = 0.56, exp = 0.3,  haze = 0.6, glare = 0.00, sr = 0.00, ccCon = 0.07, ccSat = 0.16, ccTint = Color3.fromRGB(228, 236, 255), topShift = Color3.fromRGB(170, 198, 255), botShift = Color3.fromRGB(118, 136, 188) },
+	{ h = 5.0,  br = 1.95, amb = Color3.fromRGB(138, 132, 168),    outAmb = Color3.fromRGB(170, 160, 204),   atm = Color3.fromRGB(146, 128, 170),   decay = Color3.fromRGB(80, 80, 118),   dens = 0.17, env = 0.52, spec = 0.25, soft = 0.48, exp = 0.2,  haze = 1.05, glare = 0.08, sr = 0.02, ccCon = 0.09, ccSat = 0.22,  ccTint = Color3.fromRGB(238, 228, 238), topShift = Color3.fromRGB(212, 178, 176), botShift = Color3.fromRGB(82, 86, 118) },
+	{ h = 6.4,  br = 2.1, amb = Color3.fromRGB(124, 114, 108), outAmb = Color3.fromRGB(156, 134, 116), atm = Color3.fromRGB(255, 180, 130), decay = Color3.fromRGB(190, 140, 112),dens = 0.18, env = 0.72, spec = 0.32, soft = 0.38, exp = -0.02, haze = 1.15, glare = 0.3, sr = 0.16, ccCon = 0.13, ccSat = 0.28,  ccTint = Color3.fromRGB(255, 236, 214), topShift = Color3.fromRGB(255, 204, 150), botShift = Color3.fromRGB(156, 152, 168) },
+	{ h = 9.0,  br = 2.45, amb = Color3.fromRGB(126, 148, 170), outAmb = Color3.fromRGB(148, 168, 186), atm = Color3.fromRGB(200, 228, 240), decay = Color3.fromRGB(142, 188, 224),dens = 0.15, env = 0.84, spec = 0.34, soft = 0.28, exp = -0.05, haze = 0.72, glare = 0.08, sr = 0.06, ccCon = 0.12, ccSat = 0.26,  ccTint = Color3.fromRGB(255, 248, 232), topShift = Color3.fromRGB(255, 238, 206), botShift = Color3.fromRGB(178, 198, 218) },
+	{ h = 13.4, br = 2.6, amb = Color3.fromRGB(126, 148, 170), outAmb = Color3.fromRGB(152, 172, 190), atm = Color3.fromRGB(200, 228, 240), decay = Color3.fromRGB(142, 188, 224),dens = 0.14, env = 0.88, spec = 0.32, soft = 0.26, exp = -0.06, haze = 0.65, glare = 0.06, sr = 0.05, ccCon = 0.12, ccSat = 0.26,  ccTint = Color3.fromRGB(255, 249, 236), topShift = Color3.fromRGB(252, 244, 224), botShift = Color3.fromRGB(182, 200, 220) },
+	{ h = 17.5, br = 2.15, amb = Color3.fromRGB(128, 104, 102), outAmb = Color3.fromRGB(158, 118, 102), atm = Color3.fromRGB(255, 140, 92), decay = Color3.fromRGB(168, 112, 108),dens = 0.19, env = 0.68, spec = 0.34, soft = 0.42, exp = -0.02, haze = 1.15, glare = 0.34, sr = 0.18, ccCon = 0.13, ccSat = 0.3,  ccTint = Color3.fromRGB(255, 226, 200), topShift = Color3.fromRGB(255, 180, 118), botShift = Color3.fromRGB(150, 116, 160) },
+	{ h = 19.2, br = 1.95, amb = Color3.fromRGB(134, 128, 178),    outAmb = Color3.fromRGB(166, 158, 218),   atm = Color3.fromRGB(138, 112, 166),    decay = Color3.fromRGB(68, 76, 122),   dens = 0.17, env = 0.46, spec = 0.24, soft = 0.52, exp = 0.24,  haze = 0.98, glare = 0.04, sr = 0.01, ccCon = 0.08, ccSat = 0.22,  ccTint = Color3.fromRGB(228, 226, 244), topShift = Color3.fromRGB(172, 168, 208), botShift = Color3.fromRGB(60, 68, 98) },
+	{ h = 24.0, br = 2.1, amb = Color3.fromRGB(134, 150, 200),    outAmb = Color3.fromRGB(166, 186, 236),   atm = Color3.fromRGB(112, 140, 198),    decay = Color3.fromRGB(72, 96, 154),   dens = 0.15, env = 0.5, spec = 0.22, soft = 0.56, exp = 0.3,  haze = 0.6, glare = 0.00, sr = 0.00, ccCon = 0.07, ccSat = 0.16, ccTint = Color3.fromRGB(228, 236, 255), topShift = Color3.fromRGB(170, 198, 255), botShift = Color3.fromRGB(118, 136, 188) },
 }
 
 local function smoothstep(t)
@@ -1569,16 +1569,24 @@ local LAMP_OFF_COLOR = Color3.fromRGB(210, 200, 174)
 local LAMP_ON_COLOR = Color3.fromRGB(255, 212, 146)
 local LAMP_LIGHT_COLOR = Color3.fromRGB(255, 206, 138)
 local autoLamps = {}
+local lastServerLampFactor = -1
 
 local function registerAutoLamp(inst)
-	if not inst:IsA("BasePart") or not isAutoLampName(inst.Name) then return end
-	if autoLamps[inst] then return end
+	if not inst:IsA("BasePart") or autoLamps[inst] then return end
+	-- Janelas acesas à noite: só brilho, sem luz extra para não pesar no celular
+	if inst.Name:find("WinGlass") or inst.Name:find("WinBack") then
+		autoLamps[inst] = { window = true, color = inst.Color, material = inst.Material }
+		lastServerLampFactor = -1
+		return
+	end
+	if not isAutoLampName(inst.Name) then return end
+	lastServerLampFactor = -1
 	local light = inst:FindFirstChild("AutoLampLight")
 	if not light then
 		light = Instance.new("PointLight")
 		light.Name = "AutoLampLight"
 		light.Color = LAMP_LIGHT_COLOR
-		light.Range = inst.Name:match("^LampBulb_") and 44 or 34
+		light.Range = inst.Name:match("^LampBulb_") and 52 or 36
 		light.Shadows = false
 		light.Brightness = 0
 		light.Enabled = false
@@ -1589,7 +1597,7 @@ local function registerAutoLamp(inst)
 	inst.CanTouch = false
 	autoLamps[inst] = {
 		light = light,
-		maxBrightness = inst.Name:match("^LampBulb_") and 0.52 or 0.36,
+		maxBrightness = inst.Name:match("^LampBulb_") and 1.05 or 0.6,
 	}
 end
 
@@ -1601,7 +1609,6 @@ Workspace.DescendantRemoving:Connect(function(inst)
 	autoLamps[inst] = nil
 end)
 
-local lastServerLampFactor = -1
 local function applyAutoLamps(clockHour)
 	local factor = getLampFactor(clockHour)
 	if math.abs(factor - lastServerLampFactor) <= 0.005 then return end
@@ -1610,7 +1617,10 @@ local function applyAutoLamps(clockHour)
 	local bulbCol = LAMP_OFF_COLOR:Lerp(LAMP_ON_COLOR, factor)
 	for part, info in pairs(autoLamps) do
 		if part.Parent then
-			if isLit then
+			if info.window then
+				part.Material = factor > 0.4 and Enum.Material.Neon or info.material
+				part.Color = factor > 0.4 and Color3.fromRGB(255, 196, 110) or info.color
+			elseif isLit then
 				part.Material = Enum.Material.Neon
 				part.Color = bulbCol
 				part.Transparency = 0.08 + (1 - factor) * 0.14
@@ -2183,7 +2193,7 @@ local freeCamApi = {}
 do
 	local CAM_MIN_X = -98
 	local CAM_MAX_X = 108
-	local CAM_MIN_Z = -58
+	local CAM_MIN_Z = -68
 	local CAM_MAX_Z = 152
 	local CAM_TARGET_Y = 2
 	local FREE_CAM_MAX_YAW_RAD = 0.49
@@ -2474,6 +2484,33 @@ local function cloudOpacityAt(x, z)
 	local t = math.clamp(minDist / CLOUD_FADE_FEATHER, 0, 1)
 	local s = t * t * (3 - 2 * t)
 	return CLOUD_REGION_OPACITY + (CLOUD_OUTER_OPACITY - CLOUD_REGION_OPACITY) * s
+end
+
+do
+	-- O jogo é só na horizontal
+	pcall(function()
+		player:WaitForChild("PlayerGui").ScreenOrientation = Enum.ScreenOrientation.LandscapeSensor
+	end)
+
+	-- Celular e tablet: sem contorno no cenário, sem raios de sol, sem vegetação miúda
+	if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then
+		local rays = Lighting:FindFirstChildOfClass("SunRaysEffect")
+		if rays then rays.Enabled = false end
+		local scenery = Workspace:FindFirstChild("CenarioDesenho")
+		local outline = scenery and scenery:FindFirstChild("ContornoDesenho")
+		if outline then outline:Destroy() end
+		for _, child in ipairs(Workspace:GetChildren()) do
+			local n = child.Name
+			if n:match("^GrassTuft") or n:match("^MeadowFern") or n:match("^CloverMat") then
+				child:Destroy()
+			end
+		end
+		if scenery then
+			for _, child in ipairs(scenery:GetChildren()) do
+				if child:IsA("BasePart") then child.CastShadow = false end
+			end
+		end
+	end
 end
 
 local cloudGroups = {}

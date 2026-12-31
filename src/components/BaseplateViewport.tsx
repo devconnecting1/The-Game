@@ -32,6 +32,7 @@ import {
   advanceClockTime,
   advanceCloudX,
   CLOUD_CLUSTERS,
+  cloudPuffs,
   computeCloudOpacity,
   formatClockTime,
   getDayNightLighting,
@@ -40,6 +41,7 @@ import {
   getLeaderboardStarTransform,
   INITIAL_CLOCK_TIME,
   REGION_LIGHT_ANCHORS,
+  REGION_STREET_LAMPS,
 } from '../game/dayNightCycle';
 import { addPlotStructure } from '../game/kingdomBuildingsSpec';
 import type {
@@ -336,7 +338,8 @@ function inkThickness(p: ScenePartSpec): number {
   const [sx, sy, sz] = p.size;
   const maxDim = Math.max(sx, sy, sz);
   if (maxDim < 1.1 || sy <= 0.45) return 0;
-  if (p.name.startsWith('Mtn')) return 0.3;
+  // Montanhas sem traço: cada rocha é montada com várias peças e as emendas apareceriam
+  if (/^(HorizonMtn|FlankMtn|BackRidge)/.test(p.name)) return 0;
   if (p.name.startsWith('Valley') || p.name.startsWith('Foothill')) return 0;
   return Math.min(0.13, Math.max(0.05, Math.min(sx, sy, sz) * 0.1));
 }
@@ -521,7 +524,9 @@ export const BaseplateViewport: React.FC<BaseplateViewportProps> = ({
       powerPreference: 'high-performance',
     });
     renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.setPixelRatio(isSw ? 1 : Math.min(window.devicePixelRatio || 1, 2));
+    // Celular e tablet: menos pixels e sombra menor para não travar
+    const isTouch = window.matchMedia?.('(pointer: coarse)').matches ?? false;
+    renderer.setPixelRatio(isSw ? 1 : Math.min(window.devicePixelRatio || 1, isTouch ? 1.5 : 2));
     renderer.setSize(Math.max(1, container.clientWidth), Math.max(1, container.clientHeight));
     renderer.shadowMap.enabled = initialSpec.lighting.globalShadows;
     renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -668,7 +673,7 @@ export const BaseplateViewport: React.FC<BaseplateViewportProps> = ({
     );
     sun.position.set(...initCycle.sunPosition);
     sun.castShadow = initialSpec.lighting.globalShadows;
-    const mapSz = isSw ? 1024 : 2048;
+    const mapSz = isSw || isTouch ? 1024 : 2048;
     sun.shadow.mapSize.set(mapSz, mapSz);
     sun.shadow.camera.left = -195;
     sun.shadow.camera.right = 195;
@@ -677,7 +682,7 @@ export const BaseplateViewport: React.FC<BaseplateViewportProps> = ({
     sun.shadow.camera.near = 25;
     sun.shadow.camera.far = 520;
     sun.shadow.bias = -0.0005;
-    sun.shadow.normalBias = 0.14;
+    sun.shadow.normalBias = 0.5;
     scene.add(sun);
 
     const rim = new THREE.DirectionalLight(srgb(initCycle.rimColor), initCycle.rimIntensity);
@@ -713,9 +718,40 @@ export const BaseplateViewport: React.FC<BaseplateViewportProps> = ({
       return pl;
     });
 
+    // Poça de luz quente no chão sob cada poste: barata (um só desenho) e sem luz extra
+    const glowCanvas = document.createElement('canvas');
+    glowCanvas.width = glowCanvas.height = 64;
+    const glowCtx = glowCanvas.getContext('2d');
+    if (glowCtx) {
+      const g = glowCtx.createRadialGradient(32, 32, 0, 32, 32, 32);
+      g.addColorStop(0, 'rgba(255, 150, 50, 1)');
+      g.addColorStop(0.45, 'rgba(255, 125, 35, 0.45)');
+      g.addColorStop(1, 'rgba(255, 115, 30, 0)');
+      glowCtx.fillStyle = g;
+      glowCtx.fillRect(0, 0, 64, 64);
+    }
+    const glowTex = new THREE.CanvasTexture(glowCanvas);
+    const glowMat = new THREE.MeshBasicMaterial({
+      map: glowTex,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      fog: false,
+    });
+    const glowGeo = new THREE.PlaneGeometry(24, 24).rotateX(-Math.PI / 2);
+    const glowMesh = new THREE.InstancedMesh(glowGeo, glowMat, REGION_STREET_LAMPS.length);
+    REGION_STREET_LAMPS.forEach((lamp, i) => {
+      glowMesh.setMatrixAt(i, new THREE.Matrix4().makeTranslation(lamp.x, 0.42, lamp.z));
+    });
+    glowMesh.renderOrder = 2;
+    scene.add(glowMesh);
+    let windowMat: THREE.MeshToonMaterial | null = null;
+
     // Dedicated lower drifting cloud layer (excluded from picking & shadows; auto-fades over buildings)
     const cloudLayer = new THREE.Group();
     scene.add(cloudLayer);
+    const cloudGeo = new THREE.CylinderGeometry(0.5, 0.5, 1, 20);
     const clouds: CloudClusterRuntime[] = CLOUD_CLUSTERS.map((c) => {
       const grp = new THREE.Group();
       grp.position.set(c.x, c.y, c.z);
@@ -729,23 +765,16 @@ export const BaseplateViewport: React.FC<BaseplateViewportProps> = ({
         depthWrite: false,
       });
 
-      const baseH = 3.2;
-      const topH = 2.4;
-      const baseMesh = new THREE.Mesh(unitBoxGeo, mat);
-      baseMesh.scale.set(c.sx, baseH, c.sz);
-      baseMesh.castShadow = false;
-      baseMesh.receiveShadow = false;
-      baseMesh.renderOrder = 4;
+      for (const puff of cloudPuffs(c)) {
+        const mesh = new THREE.Mesh(cloudGeo, mat);
+        mesh.scale.set(puff.d, puff.h, puff.d);
+        mesh.position.set(puff.dx, puff.dy, 0);
+        mesh.castShadow = false;
+        mesh.receiveShadow = false;
+        mesh.renderOrder = 4;
+        grp.add(mesh);
+      }
 
-      const topMesh = new THREE.Mesh(unitBoxGeo, mat);
-      topMesh.scale.set(c.sx * 0.56, topH, c.sz * 0.64);
-      // Seated strictly flush atop baseMesh (zero internal overlap!)
-      topMesh.position.set(-c.sx * 0.14, baseH / 2 + topH / 2, 0);
-      topMesh.castShadow = false;
-      topMesh.receiveShadow = false;
-      topMesh.renderOrder = 4;
-
-      grp.add(baseMesh, topMesh);
       cloudLayer.add(grp);
       return { group: grp, mat, x: c.x, z: c.z, speed: c.speed };
     });
@@ -782,6 +811,7 @@ export const BaseplateViewport: React.FC<BaseplateViewportProps> = ({
       bucketDisposables = [];
       pickableMeshes = [];
       neonMat = null;
+      windowMat = null;
       lampBulbMat = null;
       if (starGroup) {
         if (starLight) starLight.dispose();
@@ -798,6 +828,8 @@ export const BaseplateViewport: React.FC<BaseplateViewportProps> = ({
       const grassParts: ScenePartSpec[] = [];
       const neonParts: ScenePartSpec[] = [];
       const lampBulbParts: ScenePartSpec[] = [];
+      const windowParts: ScenePartSpec[] = [];
+      const mistParts: ScenePartSpec[] = [];
       const starParts: ScenePartSpec[] = [];
       const transparentBuckets = new Map<string, ScenePartSpec[]>();
 
@@ -808,6 +840,10 @@ export const BaseplateViewport: React.FC<BaseplateViewportProps> = ({
           if (isCutawayRoofPartName(cut.kind, p.name)) continue;
           if (isHiddenUnbuiltFurniturePart(cut.kind, p.name, cut.levels ?? {})) continue;
         }
+        if (p.name.startsWith('Mist')) {
+          mistParts.push(p);
+          continue;
+        }
         if (isLeaderStarPartName(p.name)) {
           starParts.push(p);
           continue;
@@ -817,6 +853,10 @@ export const BaseplateViewport: React.FC<BaseplateViewportProps> = ({
           continue;
         }
         const tr = p.transparency ?? 0;
+        if ((p.name.includes('WinBack') || p.name.includes('WinGlass')) && tr <= 0.001 && p.material !== 'neon') {
+          windowParts.push(p);
+          continue;
+        }
         if (tr > 0.001) {
           const key = String(Math.round(tr * 100) / 100);
           const list = transparentBuckets.get(key) ?? [];
@@ -888,6 +928,17 @@ export const BaseplateViewport: React.FC<BaseplateViewportProps> = ({
         addShapeBuckets(neonParts, neonMat, false, false);
       }
 
+      if (windowParts.length > 0) {
+        windowMat = new THREE.MeshToonMaterial({
+          color: 0xffffff,
+          gradientMap: toonRamp,
+          emissive: 0xffa84a,
+          emissiveIntensity: 0,
+        });
+        bucketDisposables.push(windowMat);
+        pickableMeshes.push(...addShapeBuckets(windowParts, windowMat, false, false));
+      }
+
       if (lampBulbParts.length > 0) {
         lampBulbMat = new THREE.MeshStandardMaterial({
           color: 0xd8cdb4,
@@ -902,6 +953,29 @@ export const BaseplateViewport: React.FC<BaseplateViewportProps> = ({
         bucketDisposables.push(lampBulbMat);
         const im = buildInstancedBucket(unitBoxGeo, lampBulbMat, lampBulbParts, false, false);
         im.renderOrder = 3;
+        partsGroup.add(im);
+      }
+
+      // Neblina: só a face de cima, sem lados nem sombra, para não aparecerem riscos
+      const mistLayers = new Map<string, ScenePartSpec[]>();
+      for (const p of mistParts) {
+        const key = `${p.shape ?? 'box'}:${p.transparency ?? 0}`;
+        mistLayers.set(key, [...(mistLayers.get(key) ?? []), p]);
+      }
+      for (const list of mistLayers.values()) {
+        const flat = list[0].shape === 'cylinder' ? new THREE.CircleGeometry(0.5, 40) : new THREE.PlaneGeometry(1, 1);
+        flat.rotateX(-Math.PI / 2);
+        const matMist = new THREE.MeshStandardMaterial({
+          color: 0xffffff,
+          roughness: 1,
+          metalness: 0,
+          transparent: true,
+          opacity: 1 - (list[0].transparency ?? 0),
+          depthWrite: false,
+        });
+        bucketDisposables.push(flat, matMist);
+        const im = buildInstancedBucket(flat, matMist, list, false, false);
+        im.renderOrder = 2;
         partsGroup.add(im);
       }
 
@@ -1211,11 +1285,14 @@ export const BaseplateViewport: React.FC<BaseplateViewportProps> = ({
       const lampFactor = getLampFactor(clockTime);
       for (const pl of regionLights) {
         // Gentle, weak, wide-radius warm illumination across all regions
-        pl.intensity = lampFactor * 0.92;
+        pl.intensity = lampFactor * 2.2;
         pl.visible = lampFactor > 0.02;
       }
+      glowMat.opacity = lampFactor * 0.7;
+      glowMesh.visible = lampFactor > 0.02;
+      if (windowMat) windowMat.emissiveIntensity = lampFactor * 1.1;
       if (lampBulbMat) {
-        lampBulbMat.emissiveIntensity = lampFactor * 1.15;
+        lampBulbMat.emissiveIntensity = lampFactor * 1.8;
         lampBulbMat.opacity = 0.78 + lampFactor * 0.18;
       }
 
@@ -1773,6 +1850,9 @@ export const BaseplateViewport: React.FC<BaseplateViewportProps> = ({
       starHaloGeo.dispose();
       for (const g of Object.values(shapeGeos)) g.dispose();
       toonRamp.dispose();
+      glowTex.dispose();
+      glowMat.dispose();
+      glowGeo.dispose();
       inkMat.dispose();
       renderer.dispose();
       if (renderer.domElement.parentNode === container) {

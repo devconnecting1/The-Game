@@ -1009,6 +1009,10 @@ export default function App() {
         }}
         onComplete={() => {}}
       />
+
+      <div className="rotate-hint" role="alertdialog">
+        Gire o aparelho para jogar na horizontal
+      </div>
     </div>
   );
 }
