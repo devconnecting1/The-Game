@@ -156,8 +156,8 @@ test('Kingshot starter & expanded .rbxlx support 25 levels, 5 visual tiers, Cast
     'WagonCover',
     'KeepThroneSeat',
     'KeepMapTop',
-    'KeepTurretBase',
-    'KeepTurretSpire',
+    'KeepPilaster',
+    'KeepCornice',
     'KitOven',
     'CotBedBlanket',
     'HallTable',
@@ -211,8 +211,8 @@ test('Kingshot starter & expanded .rbxlx support 25 levels, 5 visual tiers, Cast
   const expandedSpec = buildKingdomSceneSpec(expandedState);
   for (const required of [
     'KeepCrownTip',
-    'KeepTurretBase',
-    'KeepTurretSpire',
+    'KeepPilaster',
+    'KeepCornice',
     'CastleWall',
     'GateTower',
     'GateFinial',
@@ -740,7 +740,7 @@ test('Zero unintended Part Intersections & clipping in resource buildings and ma
   }
 });
 
-test('terrain meadow slabs, lowered clouds, castle flag, and 4 Tier-5 turrets have zero clipping or Z-fighting', () => {
+test('terrain meadow slabs, lowered clouds, castle flag, and a tower-free Tier-5 castle have zero clipping or Z-fighting', () => {
   const starter = buildKingdomSceneSpec(createInitialKingdomState('starter'));
   const expanded = buildKingdomSceneSpec(createInitialKingdomState('expanded'));
 
@@ -805,13 +805,8 @@ test('terrain meadow slabs, lowered clouds, castle flag, and 4 Tier-5 turrets ha
     }
   }
 
-  // 4. Tier-5 castle has 4 symmetric grounded corner towers flush on KeepPlazaOct (y=0.20)
-  const turretBases = expanded.parts.filter((p) => p.name.startsWith('KeepTurretBase'));
-  assert.equal(turretBases.length, 4, 'Tier-5 castle should have 4 symmetric corner towers');
-  for (const tb of turretBases) {
-    const bottomY = tb.position[1] - tb.size[1] / 2;
-    assert.ok(Math.abs(bottomY - 0.2) < 0.005, `Turret base bottom ${bottomY} must rest on plaza y=0.20`);
-  }
+  // 4. O castelo não tem mais torres nos cantos (pedido do dono do jogo)
+  assert.equal(expanded.parts.filter((p) => p.name.startsWith('KeepTurret')).length, 0);
 
   // 5. Castle flag parts never overlap each other or KeepRoofRidge
   const flagParts = expanded.parts.filter(

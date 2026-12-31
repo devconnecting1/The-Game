@@ -1384,6 +1384,31 @@ export function buildKingdomTerrain(b: PartBuilder): void {
     else addCypressTree(b, tx, tz, ts, baseY);
   }
 
+  // Árvores pequenas e arbustos nos gramados entre as construções da Base,
+  // sempre fora dos caminhos, dos terrenos e dos postes
+  const villageGreens: Array<[number, number, 'oak' | 'birch' | 'cypress' | 'shrub']> = [
+    [-28, -35, 'oak'], [-42, -36, 'cypress'], [-12, -41, 'shrub'], [-16, -33, 'birch'],
+    [27, -40, 'oak'], [44, -41, 'cypress'], [20, -33, 'shrub'], [33, -34, 'birch'],
+    [-43, 4, 'birch'], [-44, 18, 'oak'], [-40, 30, 'shrub'], [-22, 30, 'oak'],
+    [-8, 30, 'cypress'], [-18, 24, 'shrub'], [12, 29, 'birch'], [24, 33, 'shrub'],
+    [27, 12, 'oak'], [45, 11, 'birch'], [48, -2, 'shrub'], [42, 18, 'cypress'],
+    [-61, 4, 'cypress'], [48, 31, 'oak'], [-28, -14, 'shrub'], [30, -14, 'shrub'],
+    [-20, 14, 'birch'], [20, 14, 'cypress'], [-30, 2, 'shrub'], [30, 3, 'oak'],
+    [-44, -12, 'birch'], [46, -14, 'oak'], [-24, -44, 'cypress'], [40, 34, 'birch'],
+    [-36, 33, 'cypress'], [-46, 28, 'birch'], [24, -44, 'birch'], [50, 24, 'shrub'],
+  ];
+  villageGreens.forEach(([gx, gz, kind], i) => {
+    const s = 0.62 + hash2(i, 1, 601) * 0.14;
+    const radius = kind === 'oak' ? 4.2 * s : kind === 'birch' ? 3.2 * s : 2.4;
+    if (!isClearOfTown(gx, gz, radius)) return;
+    if (REGION_STREET_LAMPS.some((l) => Math.hypot(l.x - gx, l.z - gz) < radius + 1.5)) return;
+    const yaw = hash2(i, 2, 601) * 3;
+    if (kind === 'oak') addOakTree(b, gx, gz, s, 0, yaw);
+    else if (kind === 'birch') addBirchTree(b, gx, gz, s, 0, yaw);
+    else if (kind === 'cypress') addCypressTree(b, gx, gz, s);
+    else addShrub(b, gx, gz, 0.9, 0, i % 2 ? KPAL.flowerWhite : KPAL.flowerGold);
+  });
+
   // Natural shrubs / flowering bushes framing roads, corners & forest edges
   const shrubs: Array<[number, number, number, RGB | undefined]> = [
     [-64, -56, 1.1, KPAL.flowerWhite],
