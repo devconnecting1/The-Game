@@ -2698,24 +2698,21 @@ spawnPrefabParts = function(parent, list)
 	end
 end
 
--- Contorno de desenho: um Highlight por construção (o Roblox mostra até 255 ao mesmo tempo)
-local function addInkOutline(model)
-	local outline = Instance.new("Highlight")
-	outline.Name = "ContornoDesenho"
-	outline.FillTransparency = 1
-	outline.OutlineColor = Color3.fromRGB(48, 36, 30)
-	outline.OutlineTransparency = 0.1
-	outline.DepthMode = Enum.HighlightDepthMode.Occluded
-	outline.Parent = model
-end
-
 local function clonePrefabFolder(folderName, prefabKey)
 	local tpl = prefabTemplateCache[prefabKey]
 	if not tpl then
 		tpl = Instance.new("Model")
 		tpl.Name = prefabKey
 		spawnPrefabParts(tpl, PREFABS[prefabKey])
-		addInkOutline(tpl)
+		-- Contorno de desenho: um Highlight por construção (o Roblox mostra até 255 ao mesmo tempo).
+		-- Fica aqui dentro para não gastar mais uma variável local no topo do script (limite do Luau).
+		local outline = Instance.new("Highlight")
+		outline.Name = "ContornoDesenho"
+		outline.FillTransparency = 1
+		outline.OutlineColor = Color3.fromRGB(48, 36, 30)
+		outline.OutlineTransparency = 0.1
+		outline.DepthMode = Enum.HighlightDepthMode.Occluded
+		outline.Parent = tpl
 		prefabTemplateCache[prefabKey] = tpl
 	end
 	local clone = tpl:Clone()
