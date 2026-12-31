@@ -7,7 +7,10 @@
 
 import { addFrontierWall, addPlotStructure } from './kingdomBuildingsSpec';
 import { PLOT_DEFINITIONS, type ResourceBuildingKind, type TowerType } from './kingdomState';
+import { toRobloxGeometry } from './rbxlxBuilder';
 import { PartBuilder, type ScenePartSpec } from './sceneTypes';
+
+const SHAPE_CODE = { wedge: 1, cylinder: 2, ball: 3 } as const;
 
 const TIER_SAMPLE_LEVELS = [1, 5, 10, 15, 20] as const;
 
@@ -20,18 +23,21 @@ function n(val: number): string {
 function serializePartsLuau(parts: ScenePartSpec[]): string {
   const rows: string[] = [];
   for (const p of parts) {
-    const [sx, sy, sz] = p.size;
+    const geo = toRobloxGeometry(p);
+    const [sx, sy, sz] = geo.size;
     const [x, y, z] = p.position;
     const [cr, cg, cb] = p.color;
     const neon = p.material === 'neon' ? 1 : 0;
     const col = p.canCollide ? 1 : 0;
     const nameEsc = p.name.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
-    const r = p.rotation;
+    const r = geo.rotation;
     const hasRot =
       r && (Math.abs(r[0]) > 0.0005 || Math.abs(r[1]) > 0.0005 || Math.abs(r[2]) > 0.0005);
     const rotStr = hasRot && r ? `,{${n(r[0])},${n(r[1])},${n(r[2])}}` : '';
+    // A forma é o 14º campo; sem rotação, o 13º vira 0 para manter a posição.
+    const shapeStr = p.shape ? `${rotStr || ',0'},${SHAPE_CODE[p.shape]}` : rotStr;
     rows.push(
-      `{"${nameEsc}",${n(sx)},${n(sy)},${n(sz)},${n(x)},${n(y)},${n(z)},${n(cr)},${n(cg)},${n(cb)},${neon},${col}${rotStr}}`
+      `{"${nameEsc}",${n(sx)},${n(sy)},${n(sz)},${n(x)},${n(y)},${n(z)},${n(cr)},${n(cg)},${n(cb)},${neon},${col}${shapeStr}}`
     );
   }
   return `{${rows.join(',')}}`;
@@ -93,7 +99,8 @@ export function buildKingshotPrefabsLuau(): string {
   });
 
   return `-- Auto-generated 1:1 from kingdomBuildingsSpec.ts (5 visual tiers covering Lv 1–25)
--- Tuple format: {name, sx, sy, sz, x, y, z, r, g, b, isNeon, canCollide, optionalRotXYZ}
+-- Tuple format: {name, sx, sy, sz, x, y, z, r, g, b, isNeon, canCollide, rotXYZ|0, shape}
+-- shape: 1 = WedgePart, 2 = cilindro, 3 = esfera (ausente = bloco)
 return {
 ${entries.join(',\n')}
 }

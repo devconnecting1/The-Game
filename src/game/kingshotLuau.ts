@@ -285,21 +285,21 @@ local TROOP_STATS = {
 
 local PLOT_DEFS = {
 	centro   = { label = "Centro da Vila",       kind = "keep",      x = 0,   z = 0,   cost = 0,   food = 0,  power = 900, maxLv = 25, startLv = 1, prodFood = 12, prodGold = 45 },
-	cozinha  = { label = "Cozinha Real",         kind = "kitchen",   x = -29, z = -16, cost = 140, food = 0,  power = 260, maxLv = 25, startLv = 1, prodFood = 38, prodGold = 10 },
-	casa1    = { label = "Abrigo 1",             kind = "cottage",   x = 8,   z = -31.6, cost = 100, food = 30, power = 190, maxLv = 25, startLv = 1, prodFood = 0, prodGold = 18 },
-	casa2    = { label = "Abrigo 2",             kind = "cottage",   x = 32,  z = -18, cost = 100, food = 30, power = 190, maxLv = 25, startLv = 1, prodFood = 0, prodGold = 18 },
-	moinho   = { label = "Moinho de Trigo",      kind = "windmill",  x = -44, z = -50, cost = 240, food = 40, power = 420, maxLv = 25, startLv = 0, prodFood = 65, prodGold = 15 },
-	salao    = { label = "Salão Real",           kind = "greathall", x = 0,   z = -56, cost = 320, food = 80, power = 780, maxLv = 25, startLv = 0, prodFood = 10, prodGold = 45 },
-	serraria = { label = "Serraria da Floresta", kind = "sawmill",   x = 42,  z = -54, cost = 280, food = 60, power = 460, maxLv = 25, startLv = 0, prodFood = 0,  prodGold = 78 },
-	fundicao = { label = "Fundição Real",        kind = "smelter",   x = 64,  z = -24, cost = 360, food = 80, power = 680, maxLv = 25, startLv = 0, prodFood = 0,  prodGold = 92 },
-	quartel  = { label = "Quartel",              kind = "barracks",  x = -54, z = -16, cost = 260, food = 90, power = 820, maxLv = 25, startLv = 0, prodFood = 0,  prodGold = 20 },
-	casa3    = { label = "Abrigo 3",             kind = "cottage",   x = -50, z = 18,  cost = 130, food = 40, power = 220, maxLv = 25, startLv = 0, prodFood = 0,  prodGold = 24 },
-	casa4    = { label = "Abrigo 4",             kind = "cottage",   x = -32, z = 42,  cost = 130, food = 40, power = 220, maxLv = 25, startLv = 0, prodFood = 0,  prodGold = 24 },
-	torre1   = { label = "Torre Sul",            kind = "tower",     x = 4,   z = 44,  cost = 120, food = 40, power = 180, maxLv = 25, startLv = 1, towerType = "arrow", prodFood = 0, prodGold = 0 },
-	torre2   = { label = "Torre Oeste",          kind = "tower",     x = -24, z = 18,  cost = 120, food = 40, power = 180, maxLv = 25, startLv = 0, prodFood = 0, prodGold = 0 },
-	torre3   = { label = "Torre Leste",          kind = "tower",     x = 34,  z = 22,  cost = 120, food = 40, power = 180, maxLv = 25, startLv = 0, prodFood = 0, prodGold = 0 },
-	torre4   = { label = "Torre Noroeste",       kind = "tower",     x = -22, z = -56, cost = 120, food = 40, power = 180, maxLv = 25, startLv = 0, prodFood = 0, prodGold = 0 },
-	torre5   = { label = "Torre Nordeste",       kind = "tower",     x = 22,  z = -56, cost = 120, food = 40, power = 180, maxLv = 25, startLv = 0, prodFood = 0, prodGold = 0 },
+	cozinha  = { label = "Cozinha Real",         kind = "kitchen",   x = -36, z = -19, cost = 140, food = 0,  power = 260, maxLv = 25, startLv = 1, prodFood = 38, prodGold = 10 },
+	casa1    = { label = "Abrigo 1",             kind = "cottage",   x = 10,   z = -38, cost = 100, food = 30, power = 190, maxLv = 25, startLv = 1, prodFood = 0, prodGold = 18 },
+	casa2    = { label = "Abrigo 2",             kind = "cottage",   x = 40,  z = -22, cost = 100, food = 30, power = 190, maxLv = 25, startLv = 1, prodFood = 0, prodGold = 18 },
+	moinho   = { label = "Moinho de Trigo",      kind = "windmill",  x = -56, z = -62, cost = 240, food = 40, power = 420, maxLv = 25, startLv = 0, prodFood = 65, prodGold = 15 },
+	salao    = { label = "Salão Real",           kind = "greathall", x = 0,   z = -68, cost = 320, food = 80, power = 780, maxLv = 25, startLv = 0, prodFood = 10, prodGold = 45 },
+	serraria = { label = "Serraria da Floresta", kind = "sawmill",   x = 54,  z = -66, cost = 280, food = 60, power = 460, maxLv = 25, startLv = 0, prodFood = 0,  prodGold = 78 },
+	fundicao = { label = "Fundição Real",        kind = "smelter",   x = 80,  z = -30, cost = 360, food = 80, power = 680, maxLv = 25, startLv = 0, prodFood = 0,  prodGold = 92 },
+	quartel  = { label = "Quartel",              kind = "barracks",  x = -68, z = -20, cost = 260, food = 90, power = 820, maxLv = 25, startLv = 0, prodFood = 0,  prodGold = 20 },
+	casa3    = { label = "Abrigo 3",             kind = "cottage",   x = -62, z = 22,  cost = 130, food = 40, power = 220, maxLv = 25, startLv = 0, prodFood = 0,  prodGold = 24 },
+	casa4    = { label = "Abrigo 4",             kind = "cottage",   x = -40, z = 52,  cost = 130, food = 40, power = 220, maxLv = 25, startLv = 0, prodFood = 0,  prodGold = 24 },
+	torre1   = { label = "Torre Sul",            kind = "tower",     x = 6,   z = 54,  cost = 120, food = 40, power = 180, maxLv = 25, startLv = 1, towerType = "arrow", prodFood = 0, prodGold = 0 },
+	torre2   = { label = "Torre Oeste",          kind = "tower",     x = -32, z = 22,  cost = 120, food = 40, power = 180, maxLv = 25, startLv = 0, prodFood = 0, prodGold = 0 },
+	torre3   = { label = "Torre Leste",          kind = "tower",     x = 44,  z = 28,  cost = 120, food = 40, power = 180, maxLv = 25, startLv = 0, prodFood = 0, prodGold = 0 },
+	torre4   = { label = "Torre Noroeste",       kind = "tower",     x = -28, z = -68, cost = 120, food = 40, power = 180, maxLv = 25, startLv = 0, prodFood = 0, prodGold = 0 },
+	torre5   = { label = "Torre Nordeste",       kind = "tower",     x = 28,  z = -68, cost = 120, food = 40, power = 180, maxLv = 25, startLv = 0, prodFood = 0, prodGold = 0 },
 	terreno1 = { label = "Lote Oeste I",         kind = "windmill",  x = 2,   z = 118, cost = 240, food = 40, power = 420, maxLv = 25, startLv = 0, zone = "terreno", customizableResource = true, prodFood = 65, prodGold = 15 },
 	terreno2 = { label = "Lote Oeste II",        kind = "smelter",   x = 26,  z = 118, cost = 240, food = 40, power = 420, maxLv = 25, startLv = 0, zone = "terreno", customizableResource = true, prodFood = 0, prodGold = 92 },
 	terreno3 = { label = "Lote Sul Oeste",       kind = "sawmill",   x = 14,  z = 148, cost = 240, food = 40, power = 420, maxLv = 25, startLv = 0, zone = "terreno", customizableResource = true, prodFood = 0, prodGold = 78 },
@@ -1521,14 +1521,14 @@ local INITIAL_CLOCK_TIME = 13.4
 local HOURS_PER_SECOND = 24 / DAY_NIGHT_CYCLE_SECONDS
 
 local SKY_KEYS = {
-	{ h = 0.0,  br = 0.72, amb = Color3.fromRGB(44, 58, 86),    outAmb = Color3.fromRGB(64, 84, 122),   atm = Color3.fromRGB(28, 40, 68),    decay = Color3.fromRGB(16, 24, 46),   dens = 0.30, env = 0.42, spec = 0.22, soft = 0.56, exp = 0.05,  haze = 0.90, glare = 0.00, sr = 0.00, ccCon = 0.07, ccSat = -0.02, ccTint = Color3.fromRGB(224, 232, 248), topShift = Color3.fromRGB(162, 186, 224), botShift = Color3.fromRGB(48, 62, 92) },
-	{ h = 5.0,  br = 0.92, amb = Color3.fromRGB(70, 68, 94),    outAmb = Color3.fromRGB(96, 94, 124),   atm = Color3.fromRGB(86, 79, 112),   decay = Color3.fromRGB(52, 54, 84),   dens = 0.29, env = 0.52, spec = 0.25, soft = 0.48, exp = 0.02,  haze = 1.05, glare = 0.08, sr = 0.02, ccCon = 0.08, ccSat = 0.02,  ccTint = Color3.fromRGB(238, 228, 238), topShift = Color3.fromRGB(212, 178, 176), botShift = Color3.fromRGB(82, 86, 118) },
-	{ h = 6.4,  br = 1.92, amb = Color3.fromRGB(124, 114, 108), outAmb = Color3.fromRGB(156, 134, 116), atm = Color3.fromRGB(245, 184, 133), decay = Color3.fromRGB(190, 140, 112),dens = 0.25, env = 0.72, spec = 0.32, soft = 0.38, exp = -0.02, haze = 1.15, glare = 0.18, sr = 0.10, ccCon = 0.09, ccSat = 0.06,  ccTint = Color3.fromRGB(255, 242, 226), topShift = Color3.fromRGB(255, 214, 168), botShift = Color3.fromRGB(156, 152, 168) },
-	{ h = 9.0,  br = 2.32, amb = Color3.fromRGB(126, 148, 170), outAmb = Color3.fromRGB(148, 168, 186), atm = Color3.fromRGB(200, 228, 240), decay = Color3.fromRGB(142, 188, 224),dens = 0.21, env = 0.84, spec = 0.34, soft = 0.28, exp = -0.05, haze = 0.72, glare = 0.08, sr = 0.06, ccCon = 0.08, ccSat = 0.06,  ccTint = Color3.fromRGB(255, 251, 244), topShift = Color3.fromRGB(250, 240, 220), botShift = Color3.fromRGB(178, 198, 218) },
-	{ h = 13.4, br = 2.48, amb = Color3.fromRGB(126, 148, 170), outAmb = Color3.fromRGB(152, 172, 190), atm = Color3.fromRGB(200, 228, 240), decay = Color3.fromRGB(142, 188, 224),dens = 0.20, env = 0.88, spec = 0.32, soft = 0.26, exp = -0.06, haze = 0.65, glare = 0.06, sr = 0.05, ccCon = 0.08, ccSat = 0.06,  ccTint = Color3.fromRGB(255, 252, 246), topShift = Color3.fromRGB(252, 244, 224), botShift = Color3.fromRGB(182, 200, 220) },
-	{ h = 17.5, br = 1.98, amb = Color3.fromRGB(128, 104, 102), outAmb = Color3.fromRGB(158, 118, 102), atm = Color3.fromRGB(248, 158, 102), decay = Color3.fromRGB(168, 112, 108),dens = 0.26, env = 0.68, spec = 0.34, soft = 0.42, exp = -0.02, haze = 1.15, glare = 0.20, sr = 0.11, ccCon = 0.09, ccSat = 0.06,  ccTint = Color3.fromRGB(255, 236, 218), topShift = Color3.fromRGB(255, 198, 148), botShift = Color3.fromRGB(142, 128, 148) },
-	{ h = 19.2, br = 0.86, amb = Color3.fromRGB(58, 60, 88),    outAmb = Color3.fromRGB(78, 84, 118),   atm = Color3.fromRGB(79, 66, 99),    decay = Color3.fromRGB(36, 40, 68),   dens = 0.30, env = 0.46, spec = 0.24, soft = 0.52, exp = 0.03,  haze = 0.98, glare = 0.04, sr = 0.01, ccCon = 0.07, ccSat = 0.00,  ccTint = Color3.fromRGB(228, 226, 244), topShift = Color3.fromRGB(172, 168, 208), botShift = Color3.fromRGB(60, 68, 98) },
-	{ h = 24.0, br = 0.72, amb = Color3.fromRGB(44, 58, 86),    outAmb = Color3.fromRGB(64, 84, 122),   atm = Color3.fromRGB(28, 40, 68),    decay = Color3.fromRGB(16, 24, 46),   dens = 0.30, env = 0.42, spec = 0.22, soft = 0.56, exp = 0.05,  haze = 0.90, glare = 0.00, sr = 0.00, ccCon = 0.07, ccSat = -0.02, ccTint = Color3.fromRGB(224, 232, 248), topShift = Color3.fromRGB(162, 186, 224), botShift = Color3.fromRGB(48, 62, 92) },
+	{ h = 0.0,  br = 0.72, amb = Color3.fromRGB(44, 58, 86),    outAmb = Color3.fromRGB(64, 84, 122),   atm = Color3.fromRGB(28, 40, 68),    decay = Color3.fromRGB(16, 24, 46),   dens = 0.22, env = 0.42, spec = 0.22, soft = 0.56, exp = 0.05,  haze = 0.90, glare = 0.00, sr = 0.00, ccCon = 0.11, ccSat = 0.14, ccTint = Color3.fromRGB(224, 232, 248), topShift = Color3.fromRGB(162, 186, 224), botShift = Color3.fromRGB(48, 62, 92) },
+	{ h = 5.0,  br = 0.92, amb = Color3.fromRGB(70, 68, 94),    outAmb = Color3.fromRGB(96, 94, 124),   atm = Color3.fromRGB(86, 79, 112),   decay = Color3.fromRGB(52, 54, 84),   dens = 0.21, env = 0.52, spec = 0.25, soft = 0.48, exp = 0.02,  haze = 1.05, glare = 0.08, sr = 0.02, ccCon = 0.12, ccSat = 0.18,  ccTint = Color3.fromRGB(238, 228, 238), topShift = Color3.fromRGB(212, 178, 176), botShift = Color3.fromRGB(82, 86, 118) },
+	{ h = 6.4,  br = 1.92, amb = Color3.fromRGB(124, 114, 108), outAmb = Color3.fromRGB(156, 134, 116), atm = Color3.fromRGB(245, 184, 133), decay = Color3.fromRGB(190, 140, 112),dens = 0.18, env = 0.72, spec = 0.32, soft = 0.38, exp = -0.02, haze = 1.15, glare = 0.18, sr = 0.10, ccCon = 0.13, ccSat = 0.22,  ccTint = Color3.fromRGB(255, 242, 226), topShift = Color3.fromRGB(255, 214, 168), botShift = Color3.fromRGB(156, 152, 168) },
+	{ h = 9.0,  br = 2.32, amb = Color3.fromRGB(126, 148, 170), outAmb = Color3.fromRGB(148, 168, 186), atm = Color3.fromRGB(200, 228, 240), decay = Color3.fromRGB(142, 188, 224),dens = 0.15, env = 0.84, spec = 0.34, soft = 0.28, exp = -0.05, haze = 0.72, glare = 0.08, sr = 0.06, ccCon = 0.12, ccSat = 0.22,  ccTint = Color3.fromRGB(255, 251, 244), topShift = Color3.fromRGB(250, 240, 220), botShift = Color3.fromRGB(178, 198, 218) },
+	{ h = 13.4, br = 2.48, amb = Color3.fromRGB(126, 148, 170), outAmb = Color3.fromRGB(152, 172, 190), atm = Color3.fromRGB(200, 228, 240), decay = Color3.fromRGB(142, 188, 224),dens = 0.14, env = 0.88, spec = 0.32, soft = 0.26, exp = -0.06, haze = 0.65, glare = 0.06, sr = 0.05, ccCon = 0.12, ccSat = 0.22,  ccTint = Color3.fromRGB(255, 252, 246), topShift = Color3.fromRGB(252, 244, 224), botShift = Color3.fromRGB(182, 200, 220) },
+	{ h = 17.5, br = 1.98, amb = Color3.fromRGB(128, 104, 102), outAmb = Color3.fromRGB(158, 118, 102), atm = Color3.fromRGB(248, 158, 102), decay = Color3.fromRGB(168, 112, 108),dens = 0.19, env = 0.68, spec = 0.34, soft = 0.42, exp = -0.02, haze = 1.15, glare = 0.20, sr = 0.11, ccCon = 0.13, ccSat = 0.22,  ccTint = Color3.fromRGB(255, 236, 218), topShift = Color3.fromRGB(255, 198, 148), botShift = Color3.fromRGB(142, 128, 148) },
+	{ h = 19.2, br = 0.86, amb = Color3.fromRGB(58, 60, 88),    outAmb = Color3.fromRGB(78, 84, 118),   atm = Color3.fromRGB(79, 66, 99),    decay = Color3.fromRGB(36, 40, 68),   dens = 0.22, env = 0.46, spec = 0.24, soft = 0.52, exp = 0.03,  haze = 0.98, glare = 0.04, sr = 0.01, ccCon = 0.11, ccSat = 0.16,  ccTint = Color3.fromRGB(228, 226, 244), topShift = Color3.fromRGB(172, 168, 208), botShift = Color3.fromRGB(60, 68, 98) },
+	{ h = 24.0, br = 0.72, amb = Color3.fromRGB(44, 58, 86),    outAmb = Color3.fromRGB(64, 84, 122),   atm = Color3.fromRGB(28, 40, 68),    decay = Color3.fromRGB(16, 24, 46),   dens = 0.22, env = 0.42, spec = 0.22, soft = 0.56, exp = 0.05,  haze = 0.90, glare = 0.00, sr = 0.00, ccCon = 0.11, ccSat = 0.14, ccTint = Color3.fromRGB(224, 232, 248), topShift = Color3.fromRGB(162, 186, 224), botShift = Color3.fromRGB(48, 62, 92) },
 }
 
 local function smoothstep(t)
@@ -2087,21 +2087,21 @@ local RESOURCE_STATS = {
 
 local PLOT_DEFS = {
 	centro   = { label = "Centro da Vila",       kind = "keep",      x = 0,   z = 0,   cost = 0,   food = 0,  maxLv = 25 },
-	cozinha  = { label = "Cozinha Real",         kind = "kitchen",   x = -29, z = -16, cost = 140, food = 0,  maxLv = 25 },
-	casa1    = { label = "Abrigo 1",             kind = "cottage",   x = 8,   z = -31.6, cost = 100, food = 30, maxLv = 25 },
-	casa2    = { label = "Abrigo 2",             kind = "cottage",   x = 32,  z = -18, cost = 100, food = 30, maxLv = 25 },
-	moinho   = { label = "Moinho de Trigo",      kind = "windmill",  x = -44, z = -50, cost = 240, food = 40, maxLv = 25 },
-	salao    = { label = "Salão Real",           kind = "greathall", x = 0,   z = -56, cost = 320, food = 80, maxLv = 25 },
-	serraria = { label = "Serraria da Floresta", kind = "sawmill",   x = 42,  z = -54, cost = 280, food = 60, maxLv = 25 },
-	fundicao = { label = "Fundição Real",        kind = "smelter",   x = 64,  z = -24, cost = 360, food = 80, maxLv = 25 },
-	quartel  = { label = "Quartel",              kind = "barracks",  x = -54, z = -16, cost = 260, food = 90, maxLv = 25 },
-	casa3    = { label = "Abrigo 3",             kind = "cottage",   x = -50, z = 18,  cost = 130, food = 40, maxLv = 25 },
-	casa4    = { label = "Abrigo 4",             kind = "cottage",   x = -32, z = 42,  cost = 130, food = 40, maxLv = 25, yaw = math.pi },
-	torre1   = { label = "Torre Sul",            kind = "tower",     x = 4,   z = 44,  cost = 120, food = 40, maxLv = 25 },
-	torre2   = { label = "Torre Oeste",          kind = "tower",     x = -24, z = 18,  cost = 120, food = 40, maxLv = 25 },
-	torre3   = { label = "Torre Leste",          kind = "tower",     x = 34,  z = 22,  cost = 120, food = 40, maxLv = 25 },
-	torre4   = { label = "Torre Noroeste",       kind = "tower",     x = -22, z = -56, cost = 120, food = 40, maxLv = 25 },
-	torre5   = { label = "Torre Nordeste",       kind = "tower",     x = 22,  z = -56, cost = 120, food = 40, maxLv = 25 },
+	cozinha  = { label = "Cozinha Real",         kind = "kitchen",   x = -36, z = -19, cost = 140, food = 0,  maxLv = 25 },
+	casa1    = { label = "Abrigo 1",             kind = "cottage",   x = 10,   z = -38, cost = 100, food = 30, maxLv = 25 },
+	casa2    = { label = "Abrigo 2",             kind = "cottage",   x = 40,  z = -22, cost = 100, food = 30, maxLv = 25 },
+	moinho   = { label = "Moinho de Trigo",      kind = "windmill",  x = -56, z = -62, cost = 240, food = 40, maxLv = 25 },
+	salao    = { label = "Salão Real",           kind = "greathall", x = 0,   z = -68, cost = 320, food = 80, maxLv = 25 },
+	serraria = { label = "Serraria da Floresta", kind = "sawmill",   x = 54,  z = -66, cost = 280, food = 60, maxLv = 25 },
+	fundicao = { label = "Fundição Real",        kind = "smelter",   x = 80,  z = -30, cost = 360, food = 80, maxLv = 25 },
+	quartel  = { label = "Quartel",              kind = "barracks",  x = -68, z = -20, cost = 260, food = 90, maxLv = 25 },
+	casa3    = { label = "Abrigo 3",             kind = "cottage",   x = -62, z = 22,  cost = 130, food = 40, maxLv = 25 },
+	casa4    = { label = "Abrigo 4",             kind = "cottage",   x = -40, z = 52,  cost = 130, food = 40, maxLv = 25, yaw = math.pi },
+	torre1   = { label = "Torre Sul",            kind = "tower",     x = 6,   z = 54,  cost = 120, food = 40, maxLv = 25 },
+	torre2   = { label = "Torre Oeste",          kind = "tower",     x = -32, z = 22,  cost = 120, food = 40, maxLv = 25 },
+	torre3   = { label = "Torre Leste",          kind = "tower",     x = 44,  z = 28,  cost = 120, food = 40, maxLv = 25 },
+	torre4   = { label = "Torre Noroeste",       kind = "tower",     x = -28, z = -68, cost = 120, food = 40, maxLv = 25 },
+	torre5   = { label = "Torre Nordeste",       kind = "tower",     x = 28,  z = -68, cost = 120, food = 40, maxLv = 25 },
 	terreno1 = { label = "Lote Oeste I",         kind = "windmill",  x = 2,   z = 118, cost = 240, food = 40, maxLv = 25, zone = "terreno", customizableResource = true },
 	terreno2 = { label = "Lote Oeste II",        kind = "smelter",   x = 26,  z = 118, cost = 240, food = 40, maxLv = 25, zone = "terreno", customizableResource = true },
 	terreno3 = { label = "Lote Sul Oeste",       kind = "sawmill",   x = 14,  z = 148, cost = 240, food = 40, maxLv = 25, zone = "terreno", customizableResource = true, yaw = math.pi },
@@ -2664,14 +2664,20 @@ end
 spawnPrefabParts = function(parent, list)
 	if not list then return end
 	for _, row in ipairs(list) do
-		local p = Instance.new("Part")
+		local shape = row[14]
+		local p = Instance.new(shape == 1 and "WedgePart" or "Part")
 		local pName = row[1]
 		local sx, sy, sz = row[2], row[3], row[4]
 		p.Name = pName
+		if shape == 2 then
+			p.Shape = Enum.PartType.Cylinder
+		elseif shape == 3 then
+			p.Shape = Enum.PartType.Ball
+		end
 		p.Size = Vector3.new(sx, sy, sz)
 		local cf = CFrame.new(row[5], row[6], row[7])
 		local rot = row[13]
-		if rot then
+		if rot and rot ~= 0 then
 			cf = cf * CFrame.Angles(0, 0, rot[3]) * CFrame.Angles(0, rot[2], 0) * CFrame.Angles(rot[1], 0, 0)
 		end
 		p.CFrame = cf
@@ -2692,12 +2698,24 @@ spawnPrefabParts = function(parent, list)
 	end
 end
 
+-- Contorno de desenho: um Highlight por construção (o Roblox mostra até 255 ao mesmo tempo)
+local function addInkOutline(model)
+	local outline = Instance.new("Highlight")
+	outline.Name = "ContornoDesenho"
+	outline.FillTransparency = 1
+	outline.OutlineColor = Color3.fromRGB(48, 36, 30)
+	outline.OutlineTransparency = 0.1
+	outline.DepthMode = Enum.HighlightDepthMode.Occluded
+	outline.Parent = model
+end
+
 local function clonePrefabFolder(folderName, prefabKey)
 	local tpl = prefabTemplateCache[prefabKey]
 	if not tpl then
-		tpl = Instance.new("Folder")
+		tpl = Instance.new("Model")
 		tpl.Name = prefabKey
 		spawnPrefabParts(tpl, PREFABS[prefabKey])
+		addInkOutline(tpl)
 		prefabTemplateCache[prefabKey] = tpl
 	end
 	local clone = tpl:Clone()
@@ -3987,7 +4005,7 @@ do
 				local nm = tostring(p.Name)
 				local dSorted = { p.Size.X, p.Size.Y, p.Size.Z }
 				table.sort(dSorted)
-				if p.Material ~= Enum.Material.Neon and not nm:match("Smoke") and dSorted[2] >= minEdgeMid and dSorted[3] >= minEdgeLong then
+				if p:IsA("Part") and p.Shape == Enum.PartType.Block and p.Material ~= Enum.Material.Neon and not nm:match("Smoke") and dSorted[2] >= minEdgeMid and dSorted[3] >= minEdgeLong then
 					table.insert(edgeCandidates, { part = p, area = dSorted[2] * dSorted[3] })
 				end
 			end
@@ -4093,9 +4111,7 @@ do
 
 			local sModel = Instance.new("Model")
 			for _, p in ipairs(allParts) do
-				local sp = Instance.new("Part")
-				sp.Size = p.Size
-				sp.CFrame = p.CFrame
+				local sp = p:Clone() -- mantém a forma (rampa, cilindro, esfera) na silhueta
 				sp.Color = Color3.fromRGB(255, 255, 255)
 				sp.Material = Enum.Material.SmoothPlastic
 				sp.Anchored = true

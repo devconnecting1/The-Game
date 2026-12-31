@@ -26,21 +26,21 @@ export interface PlotFoundationDef {
  */
 export const PLOT_FOUNDATIONS: PlotFoundationDef[] = [
   { id: 'centro', x: 0, z: 0, w: 25.0, d: 27.6, entranceSide: 'south' },
-  { id: 'cozinha', x: -29, z: -16, w: 17.4, d: 14.6, entranceSide: 'south' },
-  { id: 'casa1', x: 8, z: -31.6, w: 15.6, d: 12.2, entranceSide: 'south' },
-  { id: 'casa2', x: 32, z: -18, w: 15.6, d: 12.8, entranceSide: 'south' },
-  { id: 'moinho', x: -44, z: -50, w: 15.6, d: 12.6, entranceSide: 'south' },
-  { id: 'salao', x: 0, z: -56, w: 25.6, d: 18.2, entranceSide: 'south' },
-  { id: 'serraria', x: 42, z: -54, w: 17.4, d: 15.0, entranceSide: 'south' },
-  { id: 'fundicao', x: 64, z: -24, w: 20.6, d: 17.2, entranceSide: 'south' },
-  { id: 'quartel', x: -54, z: -16, w: 17.0, d: 14.6, entranceSide: 'south' },
-  { id: 'casa3', x: -50, z: 18, w: 15.6, d: 13.0, entranceSide: 'south' },
-  { id: 'casa4', x: -32, z: 42, w: 15.6, d: 13.0, entranceSide: 'north' },
-  { id: 'torre1', x: 4, z: 44, w: 11.0, d: 11.0, entranceSide: 'east' },
-  { id: 'torre2', x: -24, z: 18, w: 11.0, d: 11.0, entranceSide: 'north' },
-  { id: 'torre3', x: 34, z: 22, w: 11.0, d: 11.0, entranceSide: 'west' },
-  { id: 'torre4', x: -22, z: -56, w: 11.0, d: 11.0, entranceSide: 'south' },
-  { id: 'torre5', x: 22, z: -56, w: 11.0, d: 11.0, entranceSide: 'south' },
+  { id: 'cozinha', x: -36, z: -19, w: 17.4, d: 14.6, entranceSide: 'south' },
+  { id: 'casa1', x: 10, z: -38, w: 15.6, d: 12.2, entranceSide: 'south' },
+  { id: 'casa2', x: 40, z: -22, w: 15.6, d: 12.8, entranceSide: 'south' },
+  { id: 'moinho', x: -56, z: -62, w: 15.6, d: 12.6, entranceSide: 'south' },
+  { id: 'salao', x: 0, z: -68, w: 25.6, d: 18.2, entranceSide: 'south' },
+  { id: 'serraria', x: 54, z: -66, w: 17.4, d: 15.0, entranceSide: 'south' },
+  { id: 'fundicao', x: 80, z: -30, w: 20.6, d: 17.2, entranceSide: 'south' },
+  { id: 'quartel', x: -68, z: -20, w: 17.0, d: 14.6, entranceSide: 'south' },
+  { id: 'casa3', x: -62, z: 22, w: 15.6, d: 13.0, entranceSide: 'south' },
+  { id: 'casa4', x: -40, z: 52, w: 15.6, d: 13.0, entranceSide: 'north' },
+  { id: 'torre1', x: 6, z: 54, w: 11.0, d: 11.0, entranceSide: 'east' },
+  { id: 'torre2', x: -32, z: 22, w: 11.0, d: 11.0, entranceSide: 'north' },
+  { id: 'torre3', x: 44, z: 28, w: 11.0, d: 11.0, entranceSide: 'west' },
+  { id: 'torre4', x: -28, z: -68, w: 11.0, d: 11.0, entranceSide: 'south' },
+  { id: 'torre5', x: 28, z: -68, w: 11.0, d: 11.0, entranceSide: 'south' },
   { id: 'terreno1', x: 2, z: 118, w: 20.8, d: 17.6, entranceSide: 'south' },
   { id: 'terreno2', x: 26, z: 118, w: 20.8, d: 17.6, entranceSide: 'south' },
   { id: 'terreno3', x: 14, z: 148, w: 20.8, d: 17.6, entranceSide: 'north' },
@@ -252,7 +252,7 @@ function addRoadSegment(
   }
 }
 
-/** Single-box rotated miter cap (replaces double stacked squares that Z-fight with themselves!). */
+/** Junta redonda entre dois trechos de caminho (um disco por camada). */
 function addSingleRoadCap(
   b: PartBuilder,
   name: string,
@@ -263,21 +263,15 @@ function addSingleRoadCap(
   yLift = 0
 ): void {
   const h = halfSizes(width);
-  const sCurb = h.curb * 1.98;
-  const sSurf = h.surf * 1.98;
-  const sCent = h.cent * 1.98;
-  b.boxOn(`${name}Joint`, x, 0.05 + yLift, z, sCurb, 0.055, sCurb, KPAL.pathMid, 'smoothPlastic', {
-    rotation: [0, yaw, 0],
-    canCollide: false,
-  });
-  b.boxOn(`${name}JointTop`, x, 0.11 + yLift, z, sSurf, 0.055, sSurf, KPAL.pathBase, 'smoothPlastic', {
-    rotation: [0, yaw, 0],
-    canCollide: false,
-  });
-  b.boxOn(`${name}JointHi`, x, 0.17 + yLift, z, sCent, 0.026, sCent, KPAL.pathLight, 'smoothPlastic', {
-    rotation: [0, yaw, 0],
-    canCollide: false,
-  });
+  const disc = (suffix: string, y: number, height: number, d: number, color: RGB) =>
+    b.boxOn(`${name}${suffix}`, x, y + yLift, z, d, height, d, color, 'smoothPlastic', {
+      rotation: [0, yaw, 0],
+      canCollide: false,
+      shape: 'cylinder',
+    });
+  disc('Joint', 0.05, 0.055, h.curb * 2, KPAL.pathMid);
+  disc('JointTop', 0.11, 0.055, h.surf * 2, KPAL.pathBase);
+  disc('JointHi', 0.17, 0.026, h.cent * 2, KPAL.pathLight);
 }
 
 /** Diagonal polyline using non-competing micro-staggered caps & segments (zero Z-fighting!). */
@@ -303,7 +297,45 @@ function addRoadPolyline(
   }
 }
 
-/** Stylized tall conifer pine tree (layered emerald tiers with flared trunk base). */
+type FoliageTier = [name: string, y: number, width: number, height: number, color: RGB];
+
+/** Árvore de desenho: peça redonda (tronco ou copa). */
+function addRound(
+  b: PartBuilder,
+  name: string,
+  x: number,
+  baseY: number,
+  z: number,
+  d: number,
+  h: number,
+  color: RGB,
+  shape: 'cylinder' | 'ball' = 'ball'
+): void {
+  b.boxOn(name, x, baseY, z, d, h, d, color, 'smoothPlastic', { shape });
+}
+
+/** Camada de pinheiro: duas cumeeiras cruzadas (4 rampas) fazem a ponta em estrela. */
+function addPineTier(b: PartBuilder, x: number, z: number, tier: FoliageTier, yaw: number): void {
+  const [name, y, width, height, color] = tier;
+  const depth = width * 0.34;
+  for (let i = 0; i < 4; i++) {
+    const a = yaw + (i * Math.PI) / 2;
+    b.boxOn(
+      name,
+      x - Math.sin(a) * (depth / 2),
+      y,
+      z - Math.cos(a) * (depth / 2),
+      width * 0.62,
+      height,
+      depth,
+      color,
+      'smoothPlastic',
+      { rotation: [0, a, 0], shape: 'wedge' }
+    );
+  }
+}
+
+/** Pinheiro cônico em três camadas. */
 export function addPineTree(
   b: PartBuilder,
   x: number,
@@ -313,193 +345,44 @@ export function addPineTree(
   yaw = 0
 ): void {
   const s = scale;
-  b.boxOn('PineRoot', x, baseY, z, 2.0 * s, 0.85 * s, 2.0 * s, KPAL.trunkDark, 'smoothPlastic', {
-    rotation: [0, yaw + 0.3, 0],
-  });
-  b.boxOn('PineTrunk', x, baseY + 0.4 * s, z, 1.3 * s, 4.4 * s, 1.3 * s, KPAL.trunkMid);
-  b.boxOn(
-    'PineT1',
-    x,
-    baseY + 3.5 * s,
-    z,
-    5.8 * s,
-    3.1 * s,
-    5.8 * s,
-    KPAL.pineDark,
-    'smoothPlastic',
-    {
-      rotation: [0, yaw + 0.28, 0],
-    }
-  );
-  b.boxOn(
-    'PineT2',
-    x,
-    baseY + 6.1 * s,
-    z,
-    4.6 * s,
-    2.9 * s,
-    4.6 * s,
-    KPAL.pineMid,
-    'smoothPlastic',
-    {
-      rotation: [0, yaw - 0.22, 0],
-    }
-  );
-  b.boxOn(
-    'PineT3',
-    x,
-    baseY + 8.6 * s,
-    z,
-    3.4 * s,
-    2.6 * s,
-    3.4 * s,
-    KPAL.pineLight,
-    'smoothPlastic',
-    {
-      rotation: [0, yaw + 0.42, 0],
-    }
-  );
-  b.boxOn(
-    'PineTip',
-    x,
-    baseY + 10.9 * s,
-    z,
-    1.85 * s,
-    2.2 * s,
-    1.85 * s,
-    KPAL.grassBright,
-    'smoothPlastic',
-    { rotation: [0, yaw, 0] }
-  );
+  addRound(b, 'PineRoot', x, baseY, z, 1.9 * s, 0.7 * s, KPAL.trunkDark, 'cylinder');
+  addRound(b, 'PineTrunk', x, baseY + 0.4 * s, z, 1.2 * s, 3.6 * s, KPAL.trunkMid, 'cylinder');
+  addPineTier(b, x, z, ['PineT1', baseY + 2.8 * s, 7.4 * s, 4.6 * s, KPAL.pineDark], yaw);
+  addPineTier(b, x, z, ['PineT2', baseY + 5.4 * s, 5.8 * s, 4.2 * s, KPAL.pineMid], yaw + 0.78);
+  addPineTier(b, x, z, ['PineT3', baseY + 8.0 * s, 4.0 * s, 3.8 * s, KPAL.pineLight], yaw);
 }
 
-/** Broad leafy oak tree with sturdy trunk & asymmetric multi-lobed emerald canopy. */
+/** Carvalho de copa redonda. */
 function addOakTree(b: PartBuilder, x: number, z: number, scale = 1, baseY = 0, yaw = 0): void {
   const s = scale;
-  const c = Math.cos(yaw);
-  const sn = Math.sin(yaw);
-  const lx = (ox: number, oz: number) => x + ox * c + oz * sn;
-  const lz = (ox: number, oz: number) => z - ox * sn + oz * c;
-
-  b.boxOn('OakRoot', x, baseY, z, 2.3 * s, 0.9 * s, 2.3 * s, KPAL.trunkDark, 'smoothPlastic', {
-    rotation: [0, yaw, 0],
-  });
-  b.boxOn('OakTrunk', x, baseY + 0.5 * s, z, 1.55 * s, 5.2 * s, 1.55 * s, KPAL.trunkMid);
-  // Central lush crown
-  b.boxOn(
-    'OakCanopyMain',
-    x,
-    baseY + 4.9 * s,
-    z,
-    6.4 * s,
-    4.0 * s,
-    6.2 * s,
-    KPAL.oakCanopyDark,
-    'smoothPlastic',
-    { rotation: [0, yaw + 0.15, 0] }
-  );
-  b.boxOn(
-    'OakCanopyTop',
-    lx(0.4 * s, -0.3 * s),
-    baseY + 7.7 * s,
-    lz(0.4 * s, -0.3 * s),
-    4.6 * s,
-    2.7 * s,
-    4.4 * s,
-    KPAL.oakCanopyLight,
-    'smoothPlastic',
-    { rotation: [0, yaw - 0.3, 0] }
-  );
-  // Side overlapping foliage lobes for natural organic silhouette
-  b.boxOn(
-    'OakLobeA',
-    lx(-2.2 * s, 1.2 * s),
-    baseY + 4.4 * s,
-    lz(-2.2 * s, 1.2 * s),
-    4.0 * s,
-    3.0 * s,
-    3.8 * s,
-    KPAL.oakCanopyMid,
-    'smoothPlastic',
-    { rotation: [0, yaw + 0.45, 0] }
-  );
-  b.boxOn(
-    'OakLobeB',
-    lx(2.1 * s, 1.0 * s),
-    baseY + 5.2 * s,
-    lz(2.1 * s, 1.0 * s),
-    3.8 * s,
-    2.9 * s,
-    3.6 * s,
-    KPAL.oakCanopyMid,
-    'smoothPlastic',
-    { rotation: [0, yaw - 0.4, 0] }
-  );
+  const lx = (ox: number, oz: number) => x + ox * Math.cos(yaw) + oz * Math.sin(yaw);
+  const lz = (ox: number, oz: number) => z - ox * Math.sin(yaw) + oz * Math.cos(yaw);
+  addRound(b, 'OakRoot', x, baseY, z, 2.2 * s, 0.8 * s, KPAL.trunkDark, 'cylinder');
+  addRound(b, 'OakTrunk', x, baseY + 0.5 * s, z, 1.4 * s, 4.6 * s, KPAL.trunkMid, 'cylinder');
+  addRound(b, 'OakCanopyMain', x, baseY + 3.8 * s, z, 6.2 * s, 6.2 * s, KPAL.oakCanopyMid);
+  addRound(b, 'OakCanopyTop', lx(0.5 * s, -0.4 * s), baseY + 7.2 * s, lz(0.5 * s, -0.4 * s), 4.0 * s, 4.0 * s, KPAL.oakCanopyLight);
+  addRound(b, 'OakLobeA', lx(-2.1 * s, 1.1 * s), baseY + 3.6 * s, lz(-2.1 * s, 1.1 * s), 4.0 * s, 4.0 * s, KPAL.oakCanopyDark);
+  addRound(b, 'OakLobeB', lx(2.0 * s, 1.0 * s), baseY + 4.4 * s, lz(2.0 * s, 1.0 * s), 3.8 * s, 3.8 * s, KPAL.oakCanopyDark);
 }
 
-/** Golden autumn birch tree with slender cream trunk and sunlit amber foliage. */
+/** Bétula de outono: tronco claro e copa dourada. */
 function addBirchTree(b: PartBuilder, x: number, z: number, scale = 1, baseY = 0, yaw = 0): void {
   const s = scale;
-  b.boxOn('BirchTrunk', x, baseY, z, 1.0 * s, 5.8 * s, 1.0 * s, KPAL.birchBark, 'smoothPlastic', {
-    rotation: [0, yaw, 0],
-  });
-  b.boxOn('BirchBarkBand', x, baseY + 2.4 * s, z, 1.08 * s, 0.45 * s, 1.08 * s, KPAL.rockDark);
-  b.boxOn(
-    'BirchCrownLow',
-    x,
-    baseY + 4.7 * s,
-    z,
-    5.0 * s,
-    3.3 * s,
-    4.8 * s,
-    KPAL.birchGoldDark,
-    'smoothPlastic',
-    { rotation: [0, yaw + 0.25, 0] }
-  );
-  b.boxOn(
-    'BirchCrownMid',
-    x + 0.35 * s,
-    baseY + 7.2 * s,
-    z - 0.2 * s,
-    3.9 * s,
-    2.6 * s,
-    3.8 * s,
-    KPAL.birchGoldLight,
-    'smoothPlastic',
-    { rotation: [0, yaw - 0.35, 0] }
-  );
-  b.boxOn(
-    'BirchCrownTip',
-    x - 0.2 * s,
-    baseY + 9.2 * s,
-    z + 0.2 * s,
-    2.2 * s,
-    1.7 * s,
-    2.2 * s,
-    KPAL.wheatLight,
-    'smoothPlastic',
-    { rotation: [0, yaw + 0.5, 0] }
-  );
+  addRound(b, 'BirchTrunk', x, baseY, z, 0.95 * s, 5.4 * s, KPAL.birchBark, 'cylinder');
+  addRound(b, 'BirchBarkBand', x, baseY + 2.3 * s, z, 1.04 * s, 0.4 * s, KPAL.rockDark, 'cylinder');
+  addRound(b, 'BirchCrownLow', x, baseY + 4.0 * s, z, 4.6 * s, 4.6 * s, KPAL.birchGoldDark);
+  addRound(b, 'BirchCrownMid', x + 0.4 * Math.cos(yaw) * s, baseY + 6.7 * s, z - 0.3 * s, 3.4 * s, 3.4 * s, KPAL.birchGoldLight);
+  addRound(b, 'BirchCrownTip', x, baseY + 8.9 * s, z, 2.0 * s, 2.0 * s, KPAL.wheatLight);
 }
 
-/** Tall slender evergreen cypress accent framing foothills, cliff joints & paths. */
+/** Cipreste esguio: três copas empilhadas. */
 function addCypressTree(b: PartBuilder, x: number, z: number, scale = 1, baseY = 0): void {
   const s = scale;
-  b.boxOn('CypressTrunk', x, baseY, z, 0.9 * s, 2.2 * s, 0.9 * s, KPAL.trunkDark);
-  b.boxOn('CypressLow', x, baseY + 1.8 * s, z, 2.9 * s, 4.4 * s, 2.9 * s, KPAL.cypressDark);
-  b.boxOn(
-    'CypressMid',
-    x,
-    baseY + 5.6 * s,
-    z,
-    2.3 * s,
-    4.0 * s,
-    2.3 * s,
-    KPAL.cypressMid,
-    'smoothPlastic',
-    { rotation: [0, 0.35, 0] }
-  );
-  b.boxOn('CypressTip', x, baseY + 9.2 * s, z, 1.3 * s, 2.6 * s, 1.3 * s, KPAL.pineMid);
+  addRound(b, 'CypressTrunk', x, baseY, z, 0.9 * s, 2.2 * s, KPAL.trunkDark, 'cylinder');
+  addRound(b, 'CypressLow', x, baseY + 1.6 * s, z, 3.0 * s, 3.0 * s, KPAL.cypressDark);
+  addRound(b, 'CypressMid', x, baseY + 3.9 * s, z, 2.6 * s, 2.6 * s, KPAL.cypressMid);
+  addRound(b, 'CypressTall', x, baseY + 5.9 * s, z, 2.1 * s, 2.1 * s, KPAL.cypressMid);
+  addRound(b, 'CypressTip', x, baseY + 7.5 * s, z, 1.5 * s, 1.5 * s, KPAL.pineMid);
 }
 
 /** Multi-bump garden shrub / wild hedge with optional subtle blossoms. */
@@ -512,23 +395,8 @@ function addShrub(
   flowerColor?: RGB
 ): void {
   const s = scale;
-  b.boxOn('ShrubBase', x, baseY, z, 3.1 * s, 1.45 * s, 2.7 * s, KPAL.shrubDark, 'smoothPlastic', {
-    rotation: [0, 0.28, 0],
-  });
-  b.boxOn(
-    'ShrubTop',
-    x + 0.45 * s,
-    baseY + 0.75 * s,
-    z - 0.25 * s,
-    2.2 * s,
-    1.1 * s,
-    2.0 * s,
-    KPAL.shrubMid,
-    'smoothPlastic',
-    {
-      rotation: [0, -0.35, 0],
-    }
-  );
+  addRound(b, 'ShrubBase', x, baseY - 0.7 * s, z, 2.8 * s, 2.8 * s, KPAL.shrubDark);
+  addRound(b, 'ShrubTop', x + 1.1 * s, baseY - 0.3 * s, z - 0.4 * s, 2.0 * s, 2.0 * s, KPAL.shrubMid);
   if (flowerColor) {
     b.boxOn(
       'ShrubBloomA',
@@ -1109,6 +977,36 @@ function addMountainPeak(
     'smoothPlastic',
     { rotation: [0, yaw - 0.15, 0] }
   );
+
+  // Rampas sobre os degraus quebram o aspecto de caixa empilhada
+  const ledge = 0.15;
+  const tiers: Array<[number, number, number, number, number, number, number]> = [
+    // centro x, centro z, largura, profundidade, topo do degrau, altura da rampa, giro
+    [x, z, sx, sz, sy * 0.46 - 2.5, sy * 0.24, yaw],
+    [x + (craggy ? sx * 0.04 : 2), z - (craggy ? 0 : 2), sx * 0.68, sz * 0.68, sy * 0.78 - 2.5, sy * 0.18, yaw + 0.18],
+  ];
+  tiers.forEach(([cx, cz, w, d, top, h, turn], t) => {
+    for (let side = 0; side < 4; side++) {
+      const a = turn + (side * Math.PI) / 2;
+      const span = side % 2 === 0 ? w : d;
+      const reach = side % 2 === 0 ? d : w;
+      const run = reach * ledge;
+      const slide = (hash2(side, t, Math.round(x * 7 + z)) - 0.5) * span * 0.2;
+      const off = reach / 2 - run / 2;
+      b.boxOn(
+        `${namePrefix}Crag`,
+        cx - Math.sin(a) * off + Math.cos(a) * slide,
+        top,
+        cz - Math.cos(a) * off - Math.sin(a) * slide,
+        span * 0.66,
+        h,
+        run,
+        (side + t) % 2 === 0 ? KPAL.cliffMid : KPAL.cliffLight,
+        'smoothPlastic',
+        { rotation: [0, a, 0], shape: 'wedge', canCollide: false }
+      );
+    }
+  });
 }
 
 export function buildKingdomTerrain(b: PartBuilder): void {
@@ -1120,8 +1018,8 @@ export function buildKingdomTerrain(b: PartBuilder): void {
 
   // Cohesive low-contrast outer foothill terraces strictly framing the forest/mountain perimeter
   // (never cutting straight rectangular borders beside Base, Terreno, or Globais plots!)
-  const foothillMain: RGB = [0.31, 0.56, 0.3];
-  const foothillDeep: RGB = [0.27, 0.51, 0.28];
+  const foothillMain: RGB = [0.37, 0.66, 0.29];
+  const foothillDeep: RGB = [0.33, 0.6, 0.29];
   const foothills: Array<[number, number, number, number, number, number, RGB]> = [
     // North highland woodland shelf
     [-86, -112, 118, 2.4, 56, -0.1, foothillMain],
@@ -1164,65 +1062,68 @@ export function buildKingdomTerrain(b: PartBuilder): void {
   for (const pf of PLOT_FOUNDATIONS) {
     addPlotFoundation(b, pf);
   }
-  // Flush Keep entrance connector bridging KeepPlaza (z = 13.8) straight to InnerRing south edge (z = 18.5)
-  addAxisRoad(b, 0, 12.8, 0, 18.5, 4.8, 'KeepSpur', {
-    startTrim: { curb: 1.0, surf: 0.0, cent: -1.0 },
-    endTrim: halfSizes(3.6),
-  });
-
-  // 2. Inner chamfered village ring circling the Keep cleanly (zero KeepPlaza, KitPad, or BalPad overlap!)
-  const ringW = 3.6;
-  const ringH = halfSizes(ringW);
-  const rx = 17.6; // west/east ring centerline -> outer curb 20.1 clears cozinha (-21.0) & torre2 (-20.1)
-  const rz = 18.5; // south/north ring centerline -> inner curb 16.0 clears KeepPlaza (13.8)
-  const cxR = 11.2;
-  const czR = 11.2;
-  addAxisRoad(b, -cxR, rz, cxR, rz, ringW, 'InnerRing');
-  addAxisRoad(b, -cxR, -rz, cxR, -rz, ringW, 'InnerRing');
-  addAxisRoad(b, rx, -czR, rx, czR, ringW, 'InnerRing');
-  addAxisRoad(b, -rx, -czR, -rx, czR, ringW, 'InnerRing');
-  addRoadSegment(b, cxR, rz, rx, czR, ringW, 'InnerRing', false, 0.004);
-  addRoadSegment(b, rx, -czR, cxR, -rz, ringW, 'InnerRing', false, 0.004);
-  addRoadSegment(b, -cxR, -rz, -rx, -czR, ringW, 'InnerRing', false, 0.004);
-  addRoadSegment(b, -rx, czR, -cxR, rz, ringW, 'InnerRing', false, 0.004);
-  for (const [cx, cz, yaw] of [
-    [-cxR, rz, Math.PI / 8],
-    [cxR, rz, -Math.PI / 8],
-    [rx, czR, -Math.PI / 8],
-    [rx, -czR, Math.PI / 8],
-    [cxR, -rz, Math.PI / 8],
-    [-cxR, -rz, -Math.PI / 8],
-    [-rx, -czR, -Math.PI / 8],
-    [-rx, czR, Math.PI / 8],
-  ]) {
-    addSingleRoadCap(b, 'InnerRing', cx, cz, ringW, yaw, 0.002);
+  // Anel de dentro (volta do castelo) e anel de fora (entre as casas e as oficinas).
+  // Trilhas curvas de terra, como um vilarejo, no lugar da grade reta.
+  const ringW = 3.2;
+  const inner: Array<[number, number]> = [];
+  for (let i = 0; i <= 16; i++) {
+    const a = (i / 16) * Math.PI * 2;
+    inner.push([Math.sin(a) * 20, -Math.cos(a) * 20]);
   }
-
-  // 3. Royal South Road (clean straight pass through Gatehouse towers — 5.2m wide fits inside 7.2m opening!)
-  // Ends in a razor-clean flush T-junction at OuterAve (z = 132) with NO overlapping plaza square!
-  const outerW = 5.2;
-  const outerH = halfSizes(outerW);
-  const royalW = 5.2;
-  addAxisRoad(b, 0, rz, 0, 30, royalW, 'RoyalRoad', {
-    startTrim: ringH,
-    endTrim: ZERO_TRIM,
-  });
+  addRoadPolyline(b, inner, ringW, 'InnerRing');
   addRoadPolyline(
     b,
     [
-      [0, 30],
-      [16, 36],
-      [20.4, 50.8],
-      [54, 98],
+      [0, -51], [22, -52], [40, -50], [52, -42], [58, -24], [58, -8], [58, 8], [56, 22],
+      [50, 36], [36, 40], [20, 40], [0, 38], [-20, 39], [-40, 39], [-50, 30], [-52, 12],
+      [-52, -6], [-52, -24], [-48, -44], [-36, -52], [-20, -52], [0, -51],
     ],
-    royalW,
-    'RoyalRoad',
-    true
+    ringW,
+    'OuterRing'
   );
-  addSingleRoadCap(b, 'RoyalRoad', 0, 30, royalW, Math.PI / 4, 0.002);
-  addSingleRoadCap(b, 'RoyalRoad', 54, 98, royalW, Math.PI / 6, 0.002);
+
+  // Ligações curvas entre os anéis
+  const lane = 3.0;
+  addRoadPolyline(b, [[0, -20], [-3, -34], [0, -51]], lane, 'NorthLane');
+  addRoadPolyline(b, [[-20, 0], [-28, -2], [-36, -3], [-52, -6]], lane, 'WestLane');
+  addRoadPolyline(b, [[20, 0], [30, -5], [40, -5], [58, -8]], lane, 'EastLane');
+  addRoadPolyline(b, [[-14, 14], [-24, 10], [-32, 10], [-52, 12]], lane, 'SWLane');
+  addRoadPolyline(b, [[14, 14], [26, 26], [34, 28], [36, 40]], lane, 'SELane');
+  addRoadPolyline(b, [[-56, -50], [-48, -44]], lane, 'MillLane');
+  addRoadPolyline(b, [[54, -48], [52, -42]], lane, 'SawLane');
+  addRoadPolyline(b, [[80, -12], [70, -8], [58, -8]], lane, 'SmeltLane');
+  addRoadPolyline(b, [[-68, -6], [-60, -5], [-52, -6]], lane, 'BarracksLane');
+  addRoadPolyline(b, [[-62, 34], [-56, 34], [-50, 30]], lane, 'Casa3Lane');
+  addRoadPolyline(b, [[16, 54], [20.4, 50.8]], lane, 'TowerLaneS');
+
+  // Ramais retos que encostam na entrada de cada terreno
+  const spurW = 2.8;
+  const spur = (x1: number, z1: number, x2: number, z2: number, name: string) =>
+    addAxisRoad(b, x1, z1, x2, z2, spurW, name);
+  spur(0, 13.8, 0, 20, 'KeepSpur');
+  spur(10, -31.9, 10, -18, 'Casa1Spur');
+  spur(-36, -11.7, -36, -3, 'KitchenSpur');
+  spur(40, -15.6, 40, -5, 'Casa2Spur');
+  spur(-56, -55.7, -56, -50, 'MillSpur');
+  spur(0, -58.9, 0, -51, 'HallSpur');
+  spur(54, -58.5, 54, -48, 'SawmillSpur');
+  spur(80, -21.4, 80, -12, 'SmeltSpur');
+  spur(-68, -12.7, -68, -6, 'BarracksSpur');
+  spur(-62, 28.5, -62, 34, 'Casa3Spur');
+  spur(-40, 45.5, -40, 39, 'Casa4Spur');
+  spur(11.5, 54, 16, 54, 'TowerSpurS');
+  spur(-32, 16.5, -32, 10, 'TowerSpurW');
+  spur(38.5, 28, 34, 28, 'TowerSpurE');
+  spur(-28, -62.5, -28, -52, 'TowerSpurNW');
+  spur(28, -62.5, 28, -51, 'TowerSpurNE');
+
+  // Estrada real: sai do anel, passa pelo portão e chega à avenida do Terreno
+  const outerW = 5.2;
+  const outerH = halfSizes(outerW);
+  const royalW = 5.0;
+  addRoadPolyline(b, [[0, 20], [0, 38], [13, 43], [20.4, 50.8], [54, 98]], royalW, 'RoyalRoad');
+  addSingleRoadCap(b, 'RoyalRoad', 54, 98, royalW, 0, 0.002);
   addAxisRoad(b, 54, 98, 54, 132, royalW, 'RoyalRoad', {
-    cobblestone: true,
     startTrim: ZERO_TRIM,
     endTrim: outerH,
   });
@@ -1252,176 +1153,6 @@ export function buildKingdomTerrain(b: PartBuilder): void {
       endTrim: FOUND_JOIN_TRIM,
     });
   }
-
-  // Torre Sul entrance spur connecting straight from RoyalRoad west edge flush into torre1 east foundation (9.5)
-  addAxisRoad(b, 15.2, 44, 9.5, 44, 3.2, 'TowerSpurS', {
-    endTrim: FOUND_JOIN_TRIM,
-  });
-
-  // 4. North Market avenue -> Casa Norte, Moinho, Salão Real, Torres Norte & Serraria
-  const nAveW = 4.2;
-  const nAveH = halfSizes(nAveW);
-  const nPromW = 3.0; // curb = 2.2 -> at z=-40.6 spans [-42.8..-38.4], clears casa1 (-37.7) and gives MillSpur room to moinho (-43.7)!
-  const nPromH = halfSizes(nPromW);
-  const nPromZ = -40.6;
-  addAxisRoad(b, -6, -rz, -6, nPromZ, nAveW, 'NorthAve', {
-    startTrim: ringH,
-    endTrim: nPromH,
-  });
-  // Casa Norte L-turn spur: heads east from NorthAve then turns straight NORTH into casa1 front entrance (8, -25.5)!
-  const c1SpurW = 2.8;
-  const c1SpurH = halfSizes(c1SpurW);
-  const c1Z = -23.4;
-  addAxisRoad(b, -6, c1Z, 8, c1Z, c1SpurW, 'Casa1Spur', {
-    startTrim: nAveH,
-    endTrim: { curb: -c1SpurH.curb, surf: -c1SpurH.surf, cent: -c1SpurH.cent },
-  });
-  addAxisRoad(b, 8, c1Z, 8, -25.5, c1SpurW, 'Casa1Spur', {
-    startTrim: c1SpurH,
-    endTrim: FOUND_JOIN_TRIM,
-  });
-
-  // Northern Promenade spanning Windmill <-> Great Hall <-> Sawmill (cleanly flush at every front-entrance spur!)
-  const eLaneRef = halfSizes(3.8);
-  addAxisRoad(b, -44, nPromZ, 42, nPromZ, nPromW, 'NorthProm', {
-    startTrim: { curb: -halfSizes(3.8).curb, surf: -halfSizes(3.8).surf, cent: -halfSizes(3.8).cent },
-    endTrim: { curb: -eLaneRef.curb, surf: -eLaneRef.surf, cent: -eLaneRef.cent },
-  });
-  addAxisRoad(b, -44, nPromZ, -44, -43.7, 3.6, 'MillSpur', {
-    startTrim: nPromH,
-    endTrim: FOUND_JOIN_TRIM,
-  });
-  addAxisRoad(b, 0, nPromZ, 0, -46.9, 4.4, 'HallSpur', {
-    startTrim: nPromH,
-    endTrim: FOUND_JOIN_TRIM,
-  });
-  addAxisRoad(b, -22, nPromZ, -22, -50.5, 3.2, 'TowerSpurNW', {
-    startTrim: nPromH,
-    endTrim: FOUND_JOIN_TRIM,
-  });
-  addAxisRoad(b, 22, nPromZ, 22, -50.5, 3.2, 'TowerSpurNE', {
-    startTrim: nPromH,
-    endTrim: FOUND_JOIN_TRIM,
-  });
-  addAxisRoad(b, 42, nPromZ, 42, -46.5, 3.6, 'SawmillSpur', {
-    startTrim: nPromH,
-    endTrim: FOUND_JOIN_TRIM,
-  });
-
-  // 5. West Quarter (Cozinha Real, Quartel & corridor north to Moinho de Trigo)
-  const wAveW = 4.2;
-  const wAveH = halfSizes(wAveW);
-  const wLaneW = 3.8;
-  const wLaneH = halfSizes(wLaneW);
-  addAxisRoad(b, -rx, -4, -54, -4, wAveW, 'WestAve', {
-    startTrim: ringH,
-    endTrim: { curb: -wAveH.curb, surf: -wAveH.surf, cent: -wAveH.cent },
-  });
-  addAxisRoad(b, -29, -4, -29, -8.7, 3.6, 'KitchenSpur', {
-    startTrim: wAveH,
-    endTrim: FOUND_JOIN_TRIM,
-  });
-  addAxisRoad(b, -54, -4, -54, -8.7, 3.8, 'BarracksSpur', {
-    startTrim: wAveH,
-    endTrim: FOUND_JOIN_TRIM,
-  });
-  addAxisRoad(b, -41.5, -4, -41.5, -35, wLaneW, 'WestNorthLane', {
-    startTrim: wAveH,
-    endTrim: { curb: -wLaneH.curb, surf: -wLaneH.surf, cent: -wLaneH.cent },
-  });
-  addAxisRoad(b, -41.5, -35, -44, -35, wLaneW, 'WestNorthLane', {
-    startTrim: wLaneH,
-    endTrim: { curb: -wLaneH.curb, surf: -wLaneH.surf, cent: -wLaneH.cent },
-  });
-  addAxisRoad(b, -44, -35, -44, nPromZ, wLaneW, 'WestNorthLane', {
-    startTrim: wLaneH,
-    endTrim: nPromH,
-  });
-
-  // 6. South-West Residential Loop (Torre Oeste, Casa Oeste, Casa Sul looping back to Royal Road)
-  const swW = 3.4;
-  const swH = halfSizes(swW);
-  const swSouthZ = 33.1; // curb south edge 35.5 meets casa4 north entrance foundation edge cleanly!
-  addAxisRoad(b, -rx, 9.5, -34, 9.5, swW, 'SWLoop', {
-    startTrim: ringH,
-    endTrim: { curb: -swH.curb, surf: -swH.surf, cent: -swH.cent },
-  });
-  addAxisRoad(b, -34, 9.5, -34, swSouthZ, swW, 'SWLoop', {
-    startTrim: swH,
-    endTrim: { curb: -swH.curb, surf: -swH.surf, cent: -swH.cent },
-  });
-  addAxisRoad(b, -34, swSouthZ, -12, swSouthZ, swW, 'SWLoop', {
-    startTrim: swH,
-    endTrim: ZERO_TRIM,
-  });
-  addRoadSegment(b, -12, swSouthZ, 0, 30, swW, 'SWLoop', false, 0.004);
-  addSingleRoadCap(b, 'SWLoop', -12, swSouthZ, swW, Math.PI / 10, 0.002);
-  addAxisRoad(b, -24, 9.5, -24, 12.5, 3.0, 'TowerSpurW', {
-    startTrim: swH,
-    endTrim: FOUND_JOIN_TRIM,
-  });
-  // Casa Oeste L-turn spur: runs west from SWLoop at z=28.0 then turns straight NORTH into casa3 front entrance (-50, 24.5)!
-  const c3SpurW = 3.0;
-  const c3SpurH = halfSizes(c3SpurW);
-  const c3Z = 28.0;
-  addAxisRoad(b, -34, c3Z, -50, c3Z, c3SpurW, 'Casa3Spur', {
-    startTrim: swH,
-    endTrim: { curb: -c3SpurH.curb, surf: -c3SpurH.surf, cent: -c3SpurH.cent },
-  });
-  addAxisRoad(b, -50, c3Z, -50, 24.5, c3SpurW, 'Casa3Spur', {
-    startTrim: c3SpurH,
-    endTrim: FOUND_JOIN_TRIM,
-  });
-  addAxisRoad(b, -32, swSouthZ, -32, 35.5, 3.2, 'Casa4Spur', {
-    startTrim: swH,
-    endTrim: FOUND_JOIN_TRIM,
-  });
-
-  // 7. East Artisan Quarter (Casa Leste, Fundição & corridor north to Serraria)
-  const eAveW = 4.2;
-  const eAveH = halfSizes(eAveW);
-  const eLaneW = 3.8;
-  const eLaneH = halfSizes(eLaneW);
-  addAxisRoad(b, rx, -4, 64, -4, eAveW, 'EastAve', {
-    startTrim: ringH,
-    endTrim: { curb: -eAveH.curb, surf: -eAveH.surf, cent: -eAveH.cent },
-  });
-  addAxisRoad(b, 64, -4, 64, -15.4, eAveW, 'EastAve', {
-    startTrim: eAveH,
-    endTrim: FOUND_JOIN_TRIM,
-  });
-  addAxisRoad(b, 32, -4, 32, -11.6, 3.4, 'Casa2Spur', {
-    startTrim: eAveH,
-    endTrim: FOUND_JOIN_TRIM,
-  });
-  addAxisRoad(b, 47, -4, 47, -36, eLaneW, 'EastNorthLane', {
-    startTrim: eAveH,
-    endTrim: { curb: -eLaneH.curb, surf: -eLaneH.surf, cent: -eLaneH.cent },
-  });
-  addAxisRoad(b, 47, -36, 42, -36, eLaneW, 'EastNorthLane', {
-    startTrim: eLaneH,
-    endTrim: { curb: -eLaneH.curb, surf: -eLaneH.surf, cent: -eLaneH.cent },
-  });
-  addAxisRoad(b, 42, -36, 42, nPromZ, eLaneW, 'EastNorthLane', {
-    startTrim: eLaneH,
-    endTrim: nPromH,
-  });
-
-  // 8. East Watchtower Loop (Torre Leste linking back onto Royal South Road)
-  addRoadPolyline(
-    b,
-    [
-      [rx, 9.5],
-      [24.5, 22],
-      [16, 36],
-    ],
-    3.6,
-    'EastTowerLane'
-  );
-  addAxisRoad(b, 24.5, 22, 28.5, 22, 3.0, 'TowerSpurE', {
-    startTrim: halfSizes(3.6),
-    endTrim: FOUND_JOIN_TRIM,
-  });
 
   // === MOUNTAIN AMPHITHEATER DEFINITIONS (shared with nature placement to guarantee ZERO clipping!) ===
   // Northern horizon peaks (widened across full panorama!)
@@ -1519,6 +1250,20 @@ export function buildKingdomTerrain(b: PartBuilder): void {
     }
     return topY;
   };
+
+  // Folga 2D contra caminhos e terrenos (o que já foi emitido até aqui)
+  const townParts = b.parts.filter((p) => /Curb|Surface|Center|Joint|Found|KeepPlaza/.test(p.name));
+  const isClearOfTown = (cx: number, cz: number, radius: number): boolean =>
+    townParts.every((p) => {
+      const yaw = p.rotation?.[1] ?? 0;
+      const dx = cx - p.position[0];
+      const dz = cz - p.position[2];
+      const lx = dx * Math.cos(yaw) - dz * Math.sin(yaw);
+      const lz = dx * Math.sin(yaw) + dz * Math.cos(yaw);
+      const ex = Math.max(0, Math.abs(lx) - p.size[0] / 2);
+      const ez = Math.max(0, Math.abs(lz) - p.size[2] / 2);
+      return ex * ex + ez * ez > radius * radius;
+    });
 
   // === DIVERSE MIXED WOODLAND FOREST (Pine, Oak, Golden Birch, Cypress) ===
   type TreeKind = 'pine' | 'oak' | 'birch' | 'cypress';
@@ -1679,8 +1424,31 @@ export function buildKingdomTerrain(b: PartBuilder): void {
     return 3.8 * ts;
   };
 
-  for (const [kind, tx, tz, ts, yaw, explicitBaseY] of forestTrees) {
+  // Bosques fechados nas bordas (como nas referências): [x, z, quantidade]
+  const groves: Array<[number, number, number]> = [
+    [-96, 48, 5], [-82, 72, 6], [-100, 88, 5], [-62, 90, 4], [102, 66, 6], [118, 96, 5],
+    [82, 84, 3], [98, 44, 4], [-6, 192, 5], [34, 200, 4], [112, 192, 5], [-132, 96, 6],
+    [152, 108, 6], [30, 176, 3], [80, 180, 3], [-92, -46, 3], [106, -52, 4], [-62, -88, 4], [66, -90, 4], [8, -94, 4],
+  ];
+  groves.forEach(([gx, gz, count], g) => {
+    for (let i = 0; i < count; i++) {
+      const a = hash2(g, i, 211) * Math.PI * 2;
+      const r = i === 0 ? 0 : 5 + hash2(g, i, 223) * 7;
+      forestTrees.push([
+        i % 5 === 4 ? 'oak' : 'pine',
+        gx + Math.cos(a) * r,
+        gz + Math.sin(a) * r,
+        0.9 + hash2(g, i, 227) * 0.45,
+        hash2(g, i, 229) * 3,
+      ]);
+    }
+  });
+
+  for (const [kind, tx, treeZ, ts, yaw, explicitBaseY] of forestTrees) {
+    // A vila cresceu para o norte: a mata de trás recua na mesma medida
+    const tz = treeZ <= -68 && treeZ > -90 ? treeZ - 14 : treeZ;
     const pad = treeClearPad(kind, ts);
+    if (!isClearOfTown(tx, tz, pad * 0.55)) continue;
     if (!isClearOfMountains(tx, tz, pad) || !isClearOfGlobaisCorridor(tx, tz, pad * 0.72)) continue;
     const baseY = explicitBaseY !== undefined ? explicitBaseY : groundTopAt(tx, tz, 0.2);
     if (kind === 'pine') addPineTree(b, tx, tz, ts, baseY, yaw);
@@ -1717,6 +1485,7 @@ export function buildKingdomTerrain(b: PartBuilder): void {
   ];
   for (const [sx, sz, ss, fc] of shrubs) {
     if (!isClearOfMountains(sx, sz, 2.8 * ss) || !isClearOfGlobaisCorridor(sx, sz, 2.2 * ss)) continue;
+    if (!isClearOfTown(sx, sz, 2.4 * ss)) continue;
     addShrub(b, sx, sz, ss, groundTopAt(sx, sz, 0.2), fc);
   }
 
@@ -1750,6 +1519,7 @@ export function buildKingdomTerrain(b: PartBuilder): void {
   for (let i = 0; i < rockClusters.length; i++) {
     const [rx, rz, rs, ryaw, rBaseY] = rockClusters[i];
     if (!isClearOfMountains(rx, rz, 6.5 * rs) || !isClearOfGlobaisCorridor(rx, rz, 4.5 * rs)) continue;
+    if (!isClearOfTown(rx, rz, 4.5 * rs)) continue;
     const baseY = rBaseY !== undefined ? rBaseY : groundTopAt(rx, rz, 0.2);
     addRockCluster(b, rx, rz, rs, baseY, ryaw, i + 1);
   }
@@ -1767,6 +1537,7 @@ export function buildKingdomTerrain(b: PartBuilder): void {
   ];
   for (const [lx, lz, lyaw] of fallenLogs) {
     if (!isClearOfMountains(lx, lz, 4.2) || !isClearOfGlobaisCorridor(lx, lz, 3.8)) continue;
+    if (!isClearOfTown(lx, lz, 3.6)) continue;
     addFallenLog(b, lx, lz, lyaw, groundTopAt(lx, lz, 0.2));
   }
 
@@ -1799,69 +1570,13 @@ export function buildKingdomTerrain(b: PartBuilder): void {
   for (let i = 0; i < flowerBeds.length; i++) {
     const [fx, fz, pCol, sCol] = flowerBeds[i];
     if (!isClearOfMountains(fx, fz, 2.5) || !isClearOfGlobaisCorridor(fx, fz, 2.5)) continue;
+    if (!isClearOfTown(fx, fz, 2.4)) continue;
     addFlowerCluster(b, fx, fz, pCol, sCol, Math.max(0.04, groundTopAt(fx, fz, 0.2)), i + 1);
   }
 
   // === LUSH GROUNDCOVER (grass tufts, woodland ferns & clover mats across Base, Terreno & Globais) ===
-  const isClearOfRoadsAndPlots = (x: number, z: number, pad: number): boolean => {
-    // Keep clear of main east-west OuterAve (z=132, half-width ~3.2) & Globais corridor
-    if (!isClearOfGlobaisCorridor(x, z, pad)) return false;
-    if (z >= 127.5 - pad && z <= 136.5 + pad && x >= -104 - pad && x <= 114 + pad) return false;
-    // Keep clear of Base central cobblestone spine & plaza (x ~ -38..38, z ~ -44..60)
-    if (Math.abs(x) < 16 + pad && z > -20 - pad && z < 20 + pad) return false;
-    if (Math.abs(x) < 3.6 + pad && z > -64 - pad && z < 118 + pad) return false;
-    if (x > -66 && x < 78 && Math.abs(z - -16) < 3.2 + pad) return false;
-    if (x > -52 && x < 54 && Math.abs(z - -40) < 3.2 + pad) return false;
-    // Keep clear of the vertical Terreno RoyalRoad connector (x=54, z=90..136) and diagonal Base->Terreno gate road
-    if (Math.abs(x - 54) < 5.2 + pad && z >= 88 - pad && z <= 137 + pad) return false;
-    {
-      const ax = 12, az = 44, bx = 54, bz = 104;
-      const vx = bx - ax, vz = bz - az;
-      const t = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz)));
-      const cx = ax + vx * t, cz = az + vz * t;
-      if (Math.hypot(x - cx, z - cz) < 5.4 + pad) return false;
-    }
-    // Keep clear of every Terreno spur road
-    for (const sx of [2, 26, 82, 106]) {
-      if (Math.abs(x - sx) < 3.2 + pad && z > 118 - pad && z < 136 + pad) return false;
-    }
-    for (const sx of [14, 94]) {
-      if (Math.abs(x - sx) < 3.2 + pad && z > 130 - pad && z < 150 + pad) return false;
-    }
-    // Keep clear of all building pads (generous clearance for Tier 5 footprints)
-    const plotClearZones: Array<[number, number, number, number]> = [
-      [0, 0, 12, 11],
-      [-29, -16, 10, 9],
-      [8, -31.6, 8, 7],
-      [32, -18, 8, 7],
-      [-44, -50, 10, 9],
-      [0, -56, 11, 9],
-      [42, -54, 10, 9],
-      [64, -24, 11, 9],
-      [-54, -16, 10, 9],
-      [-50, 18, 8, 7],
-      [-32, 42, 8, 7],
-      [4, 44, 6, 6],
-      [-24, 18, 6, 6],
-      [34, 22, 6, 6],
-      [-22, -56, 6, 6],
-      [22, -56, 6, 6],
-      [2, 118, 10.5, 9.5],
-      [26, 118, 10.5, 9.5],
-      [14, 148, 10.5, 9.5],
-      [82, 118, 10.5, 9.5],
-      [106, 118, 10.5, 9.5],
-      [94, 148, 10.5, 9.5],
-      [-96, 118, 11.5, 10.5],
-      [-54, 118, 16.5, 11.5],
-    ];
-    for (const [px, pz, hx, hz] of plotClearZones) {
-      if (Math.abs(x - px) < hx + pad && Math.abs(z - pz) < hz + pad) return false;
-    }
-    // Keep clear of the frontier wall corridor across z ~ 52..74
-    if (z > 49 && z < 76 && x > -90 && x < 90) return false;
-    return true;
-  };
+  const isClearOfRoadsAndPlots = (x: number, z: number, pad: number): boolean =>
+    isClearOfGlobaisCorridor(x, z, pad) && isClearOfTown(x, z, pad);
 
   // Curated grass tufts & meadow ferns distributed naturally across Base, Terreno & Globais
   const groundcoverPoints: Array<[number, number, 'grass' | 'fern' | 'clover', number]> = [

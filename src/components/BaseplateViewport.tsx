@@ -284,6 +284,75 @@ function makeSkyDome(
   return { mesh: new THREE.Mesh(geo, mat), uniforms };
 }
 
+/** Rampa unitária igual à WedgePart do Roblox: alta em +Z, descendo para -Z. */
+function createWedgeGeometry(): THREE.BufferGeometry {
+  const a = [-0.5, -0.5, -0.5];
+  const b = [0.5, -0.5, -0.5];
+  const c = [0.5, -0.5, 0.5];
+  const d = [-0.5, -0.5, 0.5];
+  const e = [-0.5, 0.5, 0.5];
+  const f = [0.5, 0.5, 0.5];
+  const tris = [
+    a, b, c, a, c, d, // base
+    d, c, f, d, f, e, // fundo (+Z)
+    a, e, f, a, f, b, // rampa
+    a, d, e, // lado -X
+    b, f, c, // lado +X
+  ];
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(tris.flat(), 3));
+  geo.computeVertexNormals();
+  return geo;
+}
+
+type ShapeGeometries = Record<'box' | 'wedge' | 'cylinder' | 'ball', THREE.BufferGeometry>;
+
+function createShapeGeometries(): ShapeGeometries {
+  return {
+    box: new THREE.BoxGeometry(1, 1, 1),
+    wedge: createWedgeGeometry(),
+    cylinder: new THREE.CylinderGeometry(0.5, 0.5, 1, 14),
+    ball: new THREE.SphereGeometry(0.5, 16, 12),
+  };
+}
+
+/** Três degraus de luz: é o que dá o sombreado chapado de desenho. */
+function createToonRamp(): THREE.DataTexture {
+  const tex = new THREE.DataTexture(new Uint8Array([180, 222, 255]), 3, 1, THREE.RedFormat);
+  tex.minFilter = THREE.NearestFilter;
+  tex.magFilter = THREE.NearestFilter;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+const INK_COLOR = 0x35271f;
+const TOON_SUN = 0.9;
+const WEB_CLOUD_SOFTNESS = 0.45;
+const TOON_FILL = 1.55;
+
+/** Espessura do traço em studs; 0 = peça sem contorno (detalhe miúdo ou chão). */
+function inkThickness(p: ScenePartSpec): number {
+  const [sx, sy, sz] = p.size;
+  const maxDim = Math.max(sx, sy, sz);
+  if (maxDim < 1.1 || sy <= 0.45) return 0;
+  if (p.name.startsWith('Mtn')) return 0.3;
+  if (p.name.startsWith('Valley') || p.name.startsWith('Foothill')) return 0;
+  return Math.min(0.13, Math.max(0.05, Math.min(sx, sy, sz) * 0.1));
+}
+
+/** Contorno por casco invertido: a mesma peça um pouco maior, vista só por trás. */
+function buildInkOutline(
+  geo: THREE.BufferGeometry,
+  mat: THREE.Material,
+  parts: ScenePartSpec[]
+): THREE.InstancedMesh {
+  const grown = parts.map((p): ScenePartSpec => {
+    const t = inkThickness(p) * 2;
+    return { ...p, size: [p.size[0] + t, p.size[1] + t, p.size[2] + t] };
+  });
+  return buildInstancedBucket(geo, mat, grown, false, false);
+}
+
 function buildInstancedBucket(
   geo: THREE.BufferGeometry,
   mat: THREE.Material,
@@ -455,8 +524,8 @@ export const BaseplateViewport: React.FC<BaseplateViewportProps> = ({
     renderer.setSize(Math.max(1, container.clientWidth), Math.max(1, container.clientHeight));
     renderer.shadowMap.enabled = initialSpec.lighting.globalShadows;
     renderer.shadowMap.type = THREE.PCFShadowMap;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.06;
+    // Sem curva de filme: as cores chapadas saem como foram escolhidas (visual de desenho)
+    renderer.toneMapping = THREE.NoToneMapping;
     container.appendChild(renderer.domElement);
     const onWebglLost = (e: Event) => {
       e.preventDefault();
@@ -586,11 +655,14 @@ export const BaseplateViewport: React.FC<BaseplateViewportProps> = ({
     const hemi = new THREE.HemisphereLight(
       srgb(initCycle.hemiSkyColor),
       srgb(initCycle.hemiGroundColor),
-      initCycle.hemiIntensity
+      initCycle.hemiIntensity * TOON_FILL
     );
     scene.add(hemi);
 
-    const sun = new THREE.DirectionalLight(srgb(initCycle.sunColor), initCycle.sunIntensity);
+    const sun = new THREE.DirectionalLight(
+      srgb(initCycle.sunColor),
+      initCycle.sunIntensity * TOON_SUN
+    );
     sun.position.set(...initCycle.sunPosition);
     sun.castShadow = initialSpec.lighting.globalShadows;
     const mapSz = isSw ? 1024 : 2048;
@@ -609,7 +681,10 @@ export const BaseplateViewport: React.FC<BaseplateViewportProps> = ({
     rim.position.set(-100, 70, -120);
     scene.add(rim);
 
-    const unitBoxGeo = new THREE.BoxGeometry(1, 1, 1);
+    const shapeGeos = createShapeGeometries();
+    const unitBoxGeo = shapeGeos.box;
+    const toonRamp = createToonRamp();
+    const inkMat = new THREE.MeshBasicMaterial({ color: INK_COLOR, side: THREE.BackSide });
     const partsGroup = new THREE.Group();
     scene.add(partsGroup);
     let bucketDisposables: Array<{ dispose: () => void }> = [];
@@ -647,7 +722,7 @@ export const BaseplateViewport: React.FC<BaseplateViewportProps> = ({
         roughness: 0.96,
         metalness: 0.0,
         transparent: true,
-        opacity: computeCloudOpacity(c.x, c.z),
+        opacity: computeCloudOpacity(c.x, c.z) * WEB_CLOUD_SOFTNESS,
         depthWrite: false,
       });
 
@@ -671,6 +746,30 @@ export const BaseplateViewport: React.FC<BaseplateViewportProps> = ({
       cloudLayer.add(grp);
       return { group: grp, mat, x: c.x, z: c.z, speed: c.speed };
     });
+
+    const addShapeBuckets = (
+      parts: ScenePartSpec[],
+      mat: THREE.Material,
+      castShadow: boolean,
+      receiveShadow: boolean
+    ): THREE.InstancedMesh[] => {
+      const byShape = new Map<keyof ShapeGeometries, ScenePartSpec[]>();
+      for (const p of parts) {
+        const key = p.shape ?? 'box';
+        const list = byShape.get(key) ?? [];
+        list.push(p);
+        byShape.set(key, list);
+      }
+      return Array.from(byShape, ([key, list]) => {
+        const im = buildInstancedBucket(shapeGeos[key], mat, list, castShadow, receiveShadow);
+        partsGroup.add(im);
+        const inked = list.filter((p) => inkThickness(p) > 0 && (p.transparency ?? 0) === 0);
+        if (castShadow && inked.length > 0) {
+          partsGroup.add(buildInkOutline(shapeGeos[key], inkMat, inked));
+        }
+        return im;
+      });
+    };
 
     const populateScene = (activeSpec: SceneSpec) => {
       while (partsGroup.children.length > 0) {
@@ -748,11 +847,10 @@ export const BaseplateViewport: React.FC<BaseplateViewportProps> = ({
             uv.setXY(i, u * repX, v * repZ);
           }
           uv.needsUpdate = true;
-          const mat = new THREE.MeshStandardMaterial({
+          const mat = new THREE.MeshToonMaterial({
             color: srgb(p.color),
             map: baseGrassTex,
-            roughness: 0.94,
-            metalness: 0.0,
+            gradientMap: toonRamp,
           });
           const mesh = new THREE.Mesh(geo, mat);
           mesh.position.set(p.position[0], p.position[1], p.position[2]);
@@ -767,27 +865,15 @@ export const BaseplateViewport: React.FC<BaseplateViewportProps> = ({
       }
 
       if (solidTall.length > 0) {
-        const matTall = new THREE.MeshStandardMaterial({
-          color: 0xffffff,
-          roughness: 0.7,
-          metalness: 0.0,
-        });
+        const matTall = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: toonRamp });
         bucketDisposables.push(matTall);
-        const im = buildInstancedBucket(unitBoxGeo, matTall, solidTall, true, true);
-        partsGroup.add(im);
-        pickableMeshes.push(im);
+        pickableMeshes.push(...addShapeBuckets(solidTall, matTall, true, true));
       }
 
       if (solidFlat.length > 0) {
-        const matFlat = new THREE.MeshStandardMaterial({
-          color: 0xffffff,
-          roughness: 0.78,
-          metalness: 0.0,
-        });
+        const matFlat = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: toonRamp });
         bucketDisposables.push(matFlat);
-        const im = buildInstancedBucket(unitBoxGeo, matFlat, solidFlat, false, true);
-        partsGroup.add(im);
-        pickableMeshes.push(im);
+        pickableMeshes.push(...addShapeBuckets(solidFlat, matFlat, false, true));
       }
 
       if (neonParts.length > 0) {
@@ -796,8 +882,7 @@ export const BaseplateViewport: React.FC<BaseplateViewportProps> = ({
           toneMapped: false,
         });
         bucketDisposables.push(neonMat);
-        const im = buildInstancedBucket(unitBoxGeo, neonMat, neonParts, false, false);
-        partsGroup.add(im);
+        addShapeBuckets(neonParts, neonMat, false, false);
       }
 
       if (lampBulbParts.length > 0) {
@@ -828,9 +913,7 @@ export const BaseplateViewport: React.FC<BaseplateViewportProps> = ({
           depthWrite: false,
         });
         bucketDisposables.push(matTr);
-        const im = buildInstancedBucket(unitBoxGeo, matTr, list, false, true);
-        im.renderOrder = 2;
-        partsGroup.add(im);
+        for (const im of addShapeBuckets(list, matTr, false, true)) im.renderOrder = 2;
       }
 
       if (starParts.length > 0) {
@@ -1067,11 +1150,11 @@ export const BaseplateViewport: React.FC<BaseplateViewportProps> = ({
           depthWrite: true,
         });
         ghostMats.push(mat);
-        const mesh = new THREE.Mesh(unitBoxGeo, mat);
+        const mesh = new THREE.Mesh(shapeGeos[p.shape ?? 'box'], mat);
         mesh.position.set(p.position[0], p.position[1], p.position[2]);
         mesh.scale.set(p.size[0], p.size[1], p.size[2]);
         if (p.rotation) {
-          mesh.rotation.set(p.rotation[0], p.rotation[1], p.rotation[2]);
+          mesh.rotation.set(p.rotation[0], p.rotation[1], p.rotation[2], 'ZYX');
         }
         mesh.castShadow = false;
         mesh.receiveShadow = false;
@@ -1092,12 +1175,12 @@ export const BaseplateViewport: React.FC<BaseplateViewportProps> = ({
     const applyEnvironment = (notifyNow = false) => {
       const st = getDayNightLighting(clockTime);
       setColorSrgb(sun.color, st.sunColor);
-      sun.intensity = st.sunIntensity;
+      sun.intensity = st.sunIntensity * TOON_SUN;
       sun.position.set(st.sunPosition[0], st.sunPosition[1], st.sunPosition[2]);
 
       setColorSrgb(hemi.color, st.hemiSkyColor);
       setColorSrgb(hemi.groundColor, st.hemiGroundColor);
-      hemi.intensity = st.hemiIntensity;
+      hemi.intensity = st.hemiIntensity * TOON_FILL;
 
       setColorSrgb(rim.color, st.rimColor);
       rim.intensity = st.rimIntensity;
@@ -1114,13 +1197,12 @@ export const BaseplateViewport: React.FC<BaseplateViewportProps> = ({
       setColorSrgb(fog.color, st.fogColor);
       fog.density = st.fogDensity;
 
-      renderer.toneMappingExposure = st.exposure;
       scene.environmentIntensity = 0.16 + 0.09 * (1 - st.nightGlowFactor);
 
       setColorSrgb(_tmpColor, st.cloudTint);
       for (const c of clouds) {
         c.mat.color.copy(_tmpColor);
-        c.mat.opacity = computeCloudOpacity(c.x, c.z);
+        c.mat.opacity = WEB_CLOUD_SOFTNESS * computeCloudOpacity(c.x, c.z);
       }
 
       const lampFactor = getLampFactor(clockTime);
@@ -1178,7 +1260,7 @@ export const BaseplateViewport: React.FC<BaseplateViewportProps> = ({
       for (const c of clouds) {
         c.x = advanceCloudX(c.x, c.speed, dt);
         c.group.position.x = c.x;
-        c.mat.opacity = computeCloudOpacity(c.x, c.z);
+        c.mat.opacity = WEB_CLOUD_SOFTNESS * computeCloudOpacity(c.x, c.z);
       }
       if (onboardingGroup.visible) {
         const pulse = 0.5 + 0.5 * Math.sin(starElapsed * 4.6);
@@ -1686,7 +1768,9 @@ export const BaseplateViewport: React.FC<BaseplateViewportProps> = ({
       sky.geometry.dispose();
       (sky.material as THREE.Material).dispose();
       starHaloGeo.dispose();
-      unitBoxGeo.dispose();
+      for (const g of Object.values(shapeGeos)) g.dispose();
+      toonRamp.dispose();
+      inkMat.dispose();
       renderer.dispose();
       if (renderer.domElement.parentNode === container) {
         container.removeChild(renderer.domElement);

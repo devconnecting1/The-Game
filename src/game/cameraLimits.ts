@@ -9,7 +9,7 @@ export type CameraZoneId = 'base' | 'terreno' | 'globais';
 export const FREE_CAM_BOUNDS = {
   minX: -98,
   maxX: 108,
-  minZ: -58,
+  minZ: -68,
   maxZ: 152,
   targetY: 2,
 } as const;

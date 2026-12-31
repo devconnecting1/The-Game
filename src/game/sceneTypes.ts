@@ -7,6 +7,14 @@ export type PartMaterial = 'smoothPlastic' | 'neon' | 'grass' | 'leafyGrass';
 
 export type RGB = [number, number, number];
 
+/**
+ * Forma além do bloco, com o mesmo resultado na web e no Roblox:
+ * wedge = rampa (WedgePart: alta em +Z, desce para -Z);
+ * cylinder = cilindro em pé, size = [diâmetro, altura, diâmetro];
+ * ball = esfera, size = [d, d, d].
+ */
+export type PartShape = 'wedge' | 'cylinder' | 'ball';
+
 export interface ScenePartSpec {
   name: string;
   className: 'Part' | 'SpawnLocation';
@@ -19,6 +27,7 @@ export interface ScenePartSpec {
   canCollide: boolean;
   transparency?: number;
   plotId?: string; // Optional interactive plot tag for 3D raycast selection in Web preview
+  shape?: PartShape; // Ausente = bloco
 }
 
 export interface SceneLightingSpec {
@@ -93,21 +102,21 @@ export function noise2(x: number, z: number, scale: number, seed = 0): number {
  */
 export const KPAL = {
   // Lush stylized sunlit meadow
-  grassBase: hex('#569e50'),
-  grassMid: hex('#61ad58'),
-  grassLight: hex('#73bf64'),
-  grassBright: hex('#82cb6d'),
-  grassShade: hex('#498a47'),
-  grassBank: hex('#4d8d50'),
-  grassDistant: hex('#528668'),
+  grassBase: hex('#72bd4e'),
+  grassMid: hex('#7fc956'),
+  grassLight: hex('#93d663'),
+  grassBright: hex('#a6e072'),
+  grassShade: hex('#5aa646'),
+  grassBank: hex('#62a94a'),
+  grassDistant: hex('#4f9a55'),
 
   // Sandy dirt roads & stone plaza aprons
-  pathBase: hex('#cdb896'),
-  pathMid: hex('#bfa782'),
-  pathLight: hex('#dac8aa'),
+  pathBase: hex('#dcb87c'),
+  pathMid: hex('#c49c62'),
+  pathLight: hex('#e0bf86'),
   pathEdge: hex('#9ea972'),
-  apronStone: hex('#cfc5b4'),
-  apronDark: hex('#aba18f'),
+  apronStone: hex('#d3b583'),
+  apronDark: hex('#b89864'),
 
   // Winding turquoise river & whitewater foam
   waterDeep: hex('#2d8fa8'),
@@ -117,33 +126,33 @@ export const KPAL = {
   riverBed: hex('#6b9c8d'),
 
   // Mountains, cliffs & river boulders
-  mtnFar: hex('#8da5b3'),
-  mtnMid: hex('#748e99'),
-  cliffDark: hex('#556b73'),
-  cliffMid: hex('#73868c'),
-  cliffLight: hex('#93a2a3'),
+  mtnFar: hex('#b7a98f'),
+  mtnMid: hex('#9c8a72'),
+  cliffDark: hex('#7a6a58'),
+  cliffMid: hex('#94836b'),
+  cliffLight: hex('#c4b597'),
   rockWarm: hex('#9c9689'),
   rockDark: hex('#6d6960'),
   rockLight: hex('#b8b2a5'),
 
   // Trees, forests & foliage
-  pineDark: hex('#2a633d'),
-  pineMid: hex('#397d4b'),
-  pineLight: hex('#4d9959'),
-  oakCanopyDark: hex('#3b7341'),
-  oakCanopyMid: hex('#508f4a'),
-  oakCanopyLight: hex('#68aa54'),
+  pineDark: hex('#1f7043'),
+  pineMid: hex('#2b8a4c'),
+  pineLight: hex('#3fa755'),
+  oakCanopyDark: hex('#3c8f34'),
+  oakCanopyMid: hex('#55ab3c'),
+  oakCanopyLight: hex('#7cc94a'),
   birchBark: hex('#d9d1c3'),
-  birchGoldDark: hex('#bf943c'),
-  birchGoldLight: hex('#deb856'),
+  birchGoldDark: hex('#e09a2c'),
+  birchGoldLight: hex('#f3bd3c'),
   cypressDark: hex('#244f39'),
   cypressMid: hex('#2f6649'),
-  shrubDark: hex('#33693d'),
-  shrubMid: hex('#48874b'),
+  shrubDark: hex('#35823a'),
+  shrubMid: hex('#56a945'),
   mossPatch: hex('#588746'),
   mtnForestEdge: hex('#4a7356'),
-  trunkDark: hex('#523927'),
-  trunkMid: hex('#6e4e35'),
+  trunkDark: hex('#5a3720'),
+  trunkMid: hex('#7c4d2b'),
   trunkLight: hex('#8c6646'),
   flowerGold: hex('#f2cf4e'),
   flowerWhite: hex('#f7f2e6'),
@@ -155,32 +164,32 @@ export const KPAL = {
   wheatLight: hex('#f5d567'),
 
   // Neutral straw & weathered reed thatch (starter buildings — calm, earthy, non-garish)
-  thatchBright: hex('#bfa26a'),
-  thatchMid: hex('#a68a56'),
-  thatchDark: hex('#8c7244'),
-  thatchShade: hex('#6e5933'),
+  thatchBright: hex('#efbd4a'),
+  thatchMid: hex('#d69d34'),
+  thatchDark: hex('#bd8328'),
+  thatchShade: hex('#8f5f1f'),
 
   // Warm clay-terracotta roof (Kitchen hearth tone)
-  clayLight: hex('#9e7356'),
-  clayMid: hex('#825b42'),
-  clayDark: hex('#664532'),
+  clayLight: hex('#e0734a'),
+  clayMid: hex('#c25535'),
+  clayDark: hex('#9a3d28'),
 
   // Upgraded weathered cedar & walnut wood shingle roofs
-  shingleLight: hex('#8f7357'),
-  shingleMid: hex('#735b44'),
-  shingleDark: hex('#584534'),
+  shingleLight: hex('#c2693c'),
+  shingleMid: hex('#a4522d'),
+  shingleDark: hex('#853f23'),
 
   // Upgraded Castle / Barracks / Hall neutral slate roofs
-  citadelRoofLight: hex('#58656e'),
-  citadelRoofMid: hex('#424d56'),
-  citadelRoofDark: hex('#2e373e'),
+  citadelRoofLight: hex('#3f93ad'),
+  citadelRoofMid: hex('#2c7590'),
+  citadelRoofDark: hex('#1f5a74'),
 
   // Grounded oak, walnut, parchment plaster & limestone masonry
-  oakLight: hex('#8e7052'),
-  oakMid: hex('#6c5138'),
-  oakDark: hex('#4a3726'),
-  plaster: hex('#e2dacb'),
-  plasterShade: hex('#cbc1ae'),
+  oakLight: hex('#b07a46'),
+  oakMid: hex('#8a5a30'),
+  oakDark: hex('#5e3a1f'),
+  plaster: hex('#f7e9c8'),
+  plasterShade: hex('#e6d2a8'),
   stoneLight: hex('#c7bfb0'),
   stoneMid: hex('#a8a090'),
   stoneDark: hex('#80796c'),
@@ -216,6 +225,7 @@ export interface BoxOptions {
   transparency?: number;
   rotation?: [number, number, number];
   plotId?: string;
+  shape?: PartShape;
 }
 
 export class PartBuilder {
@@ -258,6 +268,7 @@ export class PartBuilder {
       canCollide: opts?.canCollide ?? true,
       transparency: opts?.transparency ?? 0,
       plotId: opts?.plotId ?? this.activePlotId,
+      ...(opts?.shape ? { shape: opts.shape } : {}),
     });
   }
 

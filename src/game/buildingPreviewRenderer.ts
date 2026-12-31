@@ -51,7 +51,7 @@ interface Vec3 {
 }
 
 interface QuadFace {
-  pts: [Vec3, Vec3, Vec3, Vec3];
+  pts: Vec3[];
   normal: Vec3;
   color: string;
   depth: number;
@@ -98,7 +98,7 @@ function buildBoxFaces(part: ScenePartSpec, camDir: Vec3): QuadFace[] {
   const alpha = part.transparency !== undefined ? Math.max(0, Math.min(1, 1 - part.transparency)) : 1;
   if (alpha <= 0.05) return [];
 
-  const localVerts: Vec3[] = [
+  let localVerts: Vec3[] = [
     { x: -hx, y: -hy, z: -hz },
     { x: hx, y: -hy, z: -hz },
     { x: hx, y: hy, z: -hz },
@@ -109,12 +109,7 @@ function buildBoxFaces(part: ScenePartSpec, camDir: Vec3): QuadFace[] {
     { x: -hx, y: hy, z: hz },
   ];
 
-  const worldVerts = localVerts.map((v) => {
-    const r = rotatePoint(v, rx, ry, rz);
-    return { x: r.x + px, y: r.y + py, z: r.z + pz };
-  });
-
-  const defs: Array<{ idx: [number, number, number, number]; n: Vec3 }> = [
+  let defs: Array<{ idx: number[]; n: Vec3 }> = [
     { idx: [3, 2, 6, 7], n: { x: 0, y: 1, z: 0 } }, // top
     { idx: [4, 5, 6, 7], n: { x: 0, y: 0, z: 1 } }, // +z (front)
     { idx: [1, 5, 6, 2], n: { x: 1, y: 0, z: 0 } }, // +x (right)
@@ -122,6 +117,37 @@ function buildBoxFaces(part: ScenePartSpec, camDir: Vec3): QuadFace[] {
     { idx: [0, 1, 2, 3], n: { x: 0, y: 0, z: -1 } }, // -z (back)
     { idx: [0, 1, 5, 4], n: { x: 0, y: -1, z: 0 } }, // bottom
   ];
+
+  if (part.shape === 'wedge') {
+    // Rampa: sem os dois vértices de cima em -z, como a WedgePart do Roblox
+    const slope = Math.hypot(sy, sz) || 1;
+    defs = [
+      { idx: [0, 1, 6, 7], n: { x: 0, y: sz / slope, z: -sy / slope } },
+      { idx: [4, 5, 6, 7], n: { x: 0, y: 0, z: 1 } },
+      { idx: [1, 5, 6], n: { x: 1, y: 0, z: 0 } },
+      { idx: [0, 4, 7], n: { x: -1, y: 0, z: 0 } },
+      { idx: [0, 1, 5, 4], n: { x: 0, y: -1, z: 0 } },
+    ];
+  } else if (part.shape === 'cylinder' || part.shape === 'ball') {
+    const sides = 10;
+    const ring = (y: number) =>
+      Array.from({ length: sides }, (_, i) => {
+        const a = (i / sides) * Math.PI * 2;
+        return { x: Math.cos(a) * hx, y, z: Math.sin(a) * hz };
+      });
+    localVerts = [...ring(-hy), ...ring(hy)];
+    defs = Array.from({ length: sides }, (_, i) => {
+      const j = (i + 1) % sides;
+      const a = ((i + 0.5) / sides) * Math.PI * 2;
+      return { idx: [i, j, j + sides, i + sides], n: { x: Math.cos(a), y: 0, z: Math.sin(a) } };
+    });
+    defs.push({ idx: Array.from({ length: sides }, (_, i) => i + sides), n: { x: 0, y: 1, z: 0 } });
+  }
+
+  const worldVerts = localVerts.map((v) => {
+    const r = rotatePoint(v, rx, ry, rz);
+    return { x: r.x + px, y: r.y + py, z: r.z + pz };
+  });
 
   // Key sunlight from upper-right-front matching reference cel-shaded illustration
   const sunDir = { x: 0.36, y: 0.82, z: 0.44 };
@@ -141,15 +167,10 @@ function buildBoxFaces(part: ScenePartSpec, camDir: Vec3): QuadFace[] {
     const viewDot = rn.x * camDir.x + rn.y * camDir.y + rn.z * camDir.z;
     if (viewDot <= -0.02) continue;
 
-    const pts: [Vec3, Vec3, Vec3, Vec3] = [
-      worldVerts[fd.idx[0]],
-      worldVerts[fd.idx[1]],
-      worldVerts[fd.idx[2]],
-      worldVerts[fd.idx[3]],
-    ];
-    const cx = (pts[0].x + pts[1].x + pts[2].x + pts[3].x) / 4;
-    const cy = (pts[0].y + pts[1].y + pts[2].y + pts[3].y) / 4;
-    const cz = (pts[0].z + pts[1].z + pts[2].z + pts[3].z) / 4;
+    const pts = fd.idx.map((i) => worldVerts[i]);
+    const cx = pts.reduce((sum, v) => sum + v.x, 0) / pts.length;
+    const cy = pts.reduce((sum, v) => sum + v.y, 0) / pts.length;
+    const cz = pts.reduce((sum, v) => sum + v.z, 0) / pts.length;
     const depth = cx * camDir.x + cy * camDir.y + cz * camDir.z + (isDetailOverlay ? 1.1 : 0);
 
     const ndl = Math.max(0, rn.x * lx + rn.y * ly + rn.z * lz);
@@ -316,16 +337,14 @@ function renderComicPartsToDataUrl(parts: ScenePartSpec[], opts: ComicRenderOpti
 
   for (const f of faces) {
     if (f.isShadowOverlay) continue;
-    const p0 = project(f.pts[0]);
-    const p1 = project(f.pts[1]);
-    const p2 = project(f.pts[2]);
-    const p3 = project(f.pts[3]);
-
     ctx.beginPath();
-    ctx.moveTo(size / 2 + (p0.x - midX) * scale, size / 2 + (p0.y - midY) * scale);
-    ctx.lineTo(size / 2 + (p1.x - midX) * scale, size / 2 + (p1.y - midY) * scale);
-    ctx.lineTo(size / 2 + (p2.x - midX) * scale, size / 2 + (p2.y - midY) * scale);
-    ctx.lineTo(size / 2 + (p3.x - midX) * scale, size / 2 + (p3.y - midY) * scale);
+    f.pts.forEach((v, i) => {
+      const q = project(v);
+      const x = size / 2 + (q.x - midX) * scale;
+      const y = size / 2 + (q.y - midY) * scale;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    });
     ctx.closePath();
 
     ctx.globalAlpha = f.alpha;
