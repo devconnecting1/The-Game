@@ -1074,9 +1074,9 @@ export function buildKingdomTerrain(b: PartBuilder): void {
   addRoadPolyline(
     b,
     [
-      [0, -51], [22, -52], [40, -50], [52, -42], [58, -24], [58, -8], [58, 8], [56, 22],
+      [0, -51], [22, -52], [40, -50], [52, -42], [58, -24], [58.6, -8], [58, 8], [56, 22],
       [50, 36], [36, 40], [20, 40], [0, 38], [-20, 39], [-40, 39], [-50, 30], [-52, 12],
-      [-52, -6], [-52, -24], [-48, -44], [-36, -52], [-20, -52], [0, -51],
+      [-52.6, -6], [-52, -24], [-48, -44], [-36, -52], [-20, -52], [0, -51],
     ],
     ringW,
     'OuterRing'
@@ -1084,15 +1084,15 @@ export function buildKingdomTerrain(b: PartBuilder): void {
 
   // Ligações curvas entre os anéis
   const lane = 3.0;
-  addRoadPolyline(b, [[0, -20], [-3, -34], [0, -51]], lane, 'NorthLane');
-  addRoadPolyline(b, [[-20, 0], [-28, -2], [-36, -3], [-52, -6]], lane, 'WestLane');
+  addRoadPolyline(b, [[0, -20], [-3, -34], [0, -51]], lane, 'NorthProm');
+  addRoadPolyline(b, [[-20, 0], [-28, -2], [-36, -3], [-52.6, -6]], lane, 'WestNorthLane');
   addRoadPolyline(b, [[20, 0], [30, -5], [40, -5], [58, -8]], lane, 'EastLane');
   addRoadPolyline(b, [[-14, 14], [-24, 10], [-32, 10], [-52, 12]], lane, 'SWLane');
   addRoadPolyline(b, [[14, 14], [26, 26], [34, 28], [36, 40]], lane, 'SELane');
   addRoadPolyline(b, [[-56, -50], [-48, -44]], lane, 'MillLane');
   addRoadPolyline(b, [[54, -48], [52, -42]], lane, 'SawLane');
   addRoadPolyline(b, [[80, -12], [70, -8], [58, -8]], lane, 'SmeltLane');
-  addRoadPolyline(b, [[-68, -6], [-60, -5], [-52, -6]], lane, 'BarracksLane');
+  addRoadPolyline(b, [[-68, -6], [-60, -5], [-52.6, -6]], lane, 'BarracksLane');
   addRoadPolyline(b, [[-62, 34], [-56, 34], [-50, 30]], lane, 'Casa3Lane');
   addRoadPolyline(b, [[16, 54], [20.4, 50.8]], lane, 'TowerLaneS');
 
@@ -1121,7 +1121,9 @@ export function buildKingdomTerrain(b: PartBuilder): void {
   const outerW = 5.2;
   const outerH = halfSizes(outerW);
   const royalW = 5.0;
-  addRoadPolyline(b, [[0, 20], [0, 38], [13, 43], [20.4, 50.8], [54, 98]], royalW, 'RoyalRoad');
+  addAxisRoad(b, 0, 20, 0, 38, royalW, 'RoyalRoad');
+  addRoadPolyline(b, [[0, 38], [13, 43], [20.4, 50.8], [54, 98]], royalW, 'RoyalRoad', true);
+  addSingleRoadCap(b, 'RoyalRoad', 0, 38, royalW, 0, 0.002);
   addSingleRoadCap(b, 'RoyalRoad', 54, 98, royalW, 0, 0.002);
   addAxisRoad(b, 54, 98, 54, 132, royalW, 'RoyalRoad', {
     startTrim: ZERO_TRIM,
@@ -1255,13 +1257,14 @@ export function buildKingdomTerrain(b: PartBuilder): void {
   const townParts = b.parts.filter((p) => /Curb|Surface|Center|Joint|Found|KeepPlaza/.test(p.name));
   const isClearOfTown = (cx: number, cz: number, radius: number): boolean =>
     townParts.every((p) => {
+      // Caixa alinhada aos eixos do trecho girado: a mesma que a checagem de geometria usa
       const yaw = p.rotation?.[1] ?? 0;
-      const dx = cx - p.position[0];
-      const dz = cz - p.position[2];
-      const lx = dx * Math.cos(yaw) - dz * Math.sin(yaw);
-      const lz = dx * Math.sin(yaw) + dz * Math.cos(yaw);
-      const ex = Math.max(0, Math.abs(lx) - p.size[0] / 2);
-      const ez = Math.max(0, Math.abs(lz) - p.size[2] / 2);
+      const c = Math.abs(Math.cos(yaw));
+      const s = Math.abs(Math.sin(yaw));
+      const halfX = (c * p.size[0] + s * p.size[2]) / 2;
+      const halfZ = (s * p.size[0] + c * p.size[2]) / 2;
+      const ex = Math.max(0, Math.abs(cx - p.position[0]) - halfX);
+      const ez = Math.max(0, Math.abs(cz - p.position[2]) - halfZ);
       return ex * ex + ez * ez > radius * radius;
     });
 
@@ -1485,7 +1488,7 @@ export function buildKingdomTerrain(b: PartBuilder): void {
   ];
   for (const [sx, sz, ss, fc] of shrubs) {
     if (!isClearOfMountains(sx, sz, 2.8 * ss) || !isClearOfGlobaisCorridor(sx, sz, 2.2 * ss)) continue;
-    if (!isClearOfTown(sx, sz, 2.4 * ss)) continue;
+    if (!isClearOfTown(sx, sz, 2.8 * ss)) continue;
     addShrub(b, sx, sz, ss, groundTopAt(sx, sz, 0.2), fc);
   }
 
